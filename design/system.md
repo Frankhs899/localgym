@@ -153,7 +153,8 @@ Reglas heredadas del artboard; cualquier implementación nueva las respeta.
 
 - **Botón primario** — relleno `--accent`, tinta `--accent-ink`, `--radius-control`, alto
   mínimo 36px, peso 600. Es el único relleno sólido de lima permitido por vista. Hover
-  `--accent-hover`; deshabilitado `opacity:.45`.
+  `--accent-hover`; deshabilitado `opacity:.45` (solo para la acción que no aplica; el
+  estado de solo lectura es otro, ver arriba).
 - **Botón fantasma** — transparente, borde `--line-strong`, texto `--text`. Hover
   `--panel-2`.
 - **Chip de estado** — `--radius-pill`, borde y fondo semánticos (`--ok-*` / `--off-*`),
@@ -166,6 +167,34 @@ Reglas heredadas del artboard; cualquier implementación nueva las respeta.
   `outline-color` medido seguía leyéndose `--accent`. Estado inválido: borde `--danger`,
   `aria-invalid` en el control y `aria-describedby` apuntando al nodo `role="alert"` de ese
   campo; los tres cambian juntos o el estado miente.
+- **Deshabilitado y solo lectura — dos estados, no variaciones del mismo gris; declarados,
+  pendientes de artboard (#44).** *Deshabilitado* dice **la acción no aplica**: el control
+  se queda como lo muestra el board 02 hoy —dos valores, no uno: `opacity:.45` para los
+  botones (`button:disabled`: cursor `not-allowed` en `02-neutral-signal.html:94`,
+  `opacity:.45` en `02-neutral-signal.html:109`) y `opacity:.35` para los botones
+  deshabilitados del paginador (`.pg:disabled`, `02-neutral-signal.html:271`), que apagan
+  menos que los botones normales al deshabilitarse— y no hay valor que leer dentro. *Solo lectura* dice **el valor se ve, no se
+  cambia** (R7 de issue #5: el número de documento solo lo edita un admin y no alcanza con
+  ocultar el botón): para `recepcion` el campo sigue siendo un input con fondo `--panel` y
+  borde `--line-strong` como cualquier otro —sin `aria-invalid` ni `--danger`—, el valor
+  se escribe vivo en `--text-2` por ser dato secundario (mismo escalón que el email de la
+  fila; 11.44:1 contra `--panel`, AA completo) y el campo sigue siendo alcanzable con Tab,
+  con su anillo de foco `--accent`, porque quien debe leerlo tiene que encontrarlo. Nunca
+  `opacity:.45` para un valor que la persona tiene que leer: a 45% el valor cae del AA y se
+  lee como deshabilitado, que no es lo que pasa. Lo que hoy no da este documento es
+  la **marca visual estática** que distinga un input de solo lectura de uno editable: el
+  atributo solo no se ve, y no hay token ni hex que la lleve sin inventar. La marca se
+  define y se mide en el artboard de detalle y edición de socio (T4 de #44); acá queda
+  declarado el contrato, no el píxel.
+- **Modal de baja — declarado, pendiente de artboard (#44).** Baja es un cambio de estado
+  (`inactivo`), no una eliminación (R5 de issue #5): no existe `DELETE`, entonces la copia
+  dice **"dar de baja"** y nunca "eliminar" ni "delete". El velo de fondo es `--scrim`, la
+  única transparencia de superficie aprobada. Mientras el modal está abierto, el contenido
+  de fondo va a `inert` —la misma regla que la sección "Drawer del nav fuera de pantalla
+  pero vivo" exige para el drawer—, Escape lo cierra y el foco vuelve al elemento que lo
+  abrió. Lo destructivo usa `--danger` (7.80:1 sobre el lienzo). No se ratifica acá: la
+  superficie del panel, su tamaño y su jerarquía interna los ratifica el artboard del modal
+  de baja (T5 de #44).
 - **Control de revelar** — botón quieto dentro del campo de contraseña, anclado a la derecha
   (`right:6px`, la excepción de geometría ya registrada), texto `--fs-meta` peso 600: `--text-2`
   mientras la contraseña está oculta y `--accent` mientras está visible. La etiqueta **es la
@@ -190,6 +219,13 @@ Reglas heredadas del artboard; cualquier implementación nueva las respeta.
   "no hay datos".
 - **Foco (global)** — `outline: 2px solid var(--accent)` con `offset: 2px`. Nunca mutar el
   radio del control desde la regla de foco: el outline sigue el radio propio del elemento.
+- **Paginador** — botones que heredan `--font-mono` y `--fs-meta` del bloque contenedor
+  `.pagenav` (`02-neutral-signal.html:260–262`); la regla `.pg`
+  (`02-neutral-signal.html:266–272`) declara lo demás: ancho mínimo 30px, borde
+  `--line-strong`, `--radius-control`, texto `--text`. La página va relleno `--accent` con
+  tinta `--accent-ink` y peso 700 (`aria-current="page"`); hover `--panel-2`; deshabilitado
+  `opacity:.35`, valor propio del paginador en `02-neutral-signal.html:271`, no el `.45` de
+  los botones.
 
 ## Do's y Don'ts
 
@@ -207,6 +243,10 @@ Reglas heredadas del artboard; cualquier implementación nueva las respeta.
 - No inventar niveles intermedios de texto, tamaños con medio píxel ni radios sueltos.
 - No rellenar filas, celdas, badges ni paneles con `--accent`.
 - No usar blanco translúcido como hover; es un escalón de superficie.
+- No confundir deshabilitado con solo lectura: son dos estados distintos con dos
+  significados distintos.
+- No sumergir un valor legible en `opacity:.45`: el dato que hay que leer mantiene contraste AA.
+- No decir "eliminar": la baja deja el socio inactivo, no borra registros.
 
 ## Known Gaps
 
@@ -218,8 +258,10 @@ Reglas heredadas del artboard; cualquier implementación nueva las respeta.
   ningún request externo. Lo que sigue abierto no es la decisión sino el peso: el subset
   latin cubre lo que el producto escribe (español), no otros alfabetos.
 - **Tema claro:** no existe ni se prevé. El sistema es oscuro único (S7).
-- **Estados no documentados:** carga/skeleton, deshabilitado más allá de `opacity:.45`, y el
-  modal de baja (backdrop e `inert`) no están extraídos acá. El artboard no los muestra.
+- **Estados no documentados:** carga/skeleton (el artboard no lo muestra). El estado
+  deshabilitado existe en board 02 con dos valores (`.45` botones, `.35` paginador) y su
+  contrato quedó declarado arriba con su separación del de solo lectura: la falta es de
+  artboard y sonda, no de regla.
 - **Densidad:** medidas a 1440 (fila 52.8px) y tablet (57.09px); no se midió a 1920 ni en
   pantalla de recepción real.
 - **Drawer del nav fuera de pantalla pero vivo:** en tablet y móvil el sidebar se esconde con
@@ -231,9 +273,16 @@ Reglas heredadas del artboard; cualquier implementación nueva las respeta.
   está bien; en táctil el artboard solo sube a 44px las acciones de la tarjeta móvil, así que
   falta una regla general para pantalla táctil.
 - **Impresión:** no se cubre. El sistema es para pantalla.
-- **Componentes ausentes del artboard:** Login, Perfil, formulario de alta de socio y
-  cualquier pantalla de membresías/pagos. Su diseño visual se deriva de estas tokens, pero
-  no están ratificados en un artboard todavía.
+- **Componentes ausentes de los boards:** los descontados del board 02 no son lo mismo que
+  sin ratificar. **Login y Perfil están ratificados** y van en sus propios boards:
+  `03-login.html` (tarjeta "Entrá a tu cuenta" con estado inicial y estado de error de
+  credenciales) y `04-perfil.html` (variante administradora y variante profesor de solo
+  lectura, entregadas como T8 de #27). A board 02 solo no asisten: ese board es la dirección
+  ratificada de #27, y estas pantallas derivan del mismo documento, no del board.
+  Lo que no tiene artboard en ninguna parte es otra cosa: el formulario de alta de socio,
+  el modal de baja y cualquier pantalla de membresías/pagos (dominio de issue #6) —
+  artboards pendientes; sus reglas escritas acá, cuando ya están escritas, valen solo como
+  contrato declarado (#44), no como visual ratificado.
 - **Tokens no usados por el artboard y sin veredicto:** ninguna. El `:root` del artboard es
   exactamente el conjunto de la tabla, sin residuos.
 
