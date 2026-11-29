@@ -10,8 +10,10 @@ so no test can write into LOCALGYM_DATA_DIR or the repository.
 """
 
 import io
+import struct
 import tempfile
 import uuid
+import zlib
 from datetime import date
 from pathlib import Path
 
@@ -29,6 +31,22 @@ HEIC_MESSAGE = 'HEIC is not supported'
 SIZE_MESSAGE = 'Photo must not exceed 5 MB.'
 UNSUPPORTED_MESSAGE = 'Unsupported image format: HEIC is not supported; use JPEG, PNG or WebP.'
 TOO_LARGE_OUTPUT_MESSAGE = 'Processed photo must not exceed 5 MB.'
+BOMB_MESSAGE = 'Photo dimensions are too large to process.'
+
+
+def bomb_header_bytes(width=15000, height=15000):
+    """A header-only PNG: tiny on the wire, above Pillow's own pixel limit."""
+
+    def chunk(tag, data):
+        return (
+            struct.pack('>I', len(data))
+            + tag
+            + data
+            + struct.pack('>I', zlib.crc32(tag + data) & 0xFFFFFFFF)
+        )
+
+    header = struct.pack('>IIBBBBB', width, height, 8, 2, 0, 0, 0)
+    return b'\x89PNG\r\n\x1a\n' + chunk(b'IHDR', header) + chunk(b'IEND', b'')
 
 
 def image_bytes(image_format='PNG', size=(1200, 600), orientation=None, gps=False):
@@ -225,6 +243,34 @@ class PhotoUploadTests(PhotoApiTestCase):
         self.assertIn('photo', response.json())
         self.assertEqual(self.media_files(), [])
 
+    def test_s21_pillow_decompression_bomb_reports_dimensions_not_format(self):
+        # Pillow rejects this 225 MP header inside Image.open, before the
+        # code's own ceiling is reached; the reason must still be accurate.
+        bomb = bomb_header_bytes()
+        self.assertLess(len(bomb), 100)
+
+        response = self.upload(bomb, name='bomb.png')
+
+        self.assertEqual(response.status_code, 400)
+        self.assertEqual(response.json(), {'photo': [BOMB_MESSAGE]})
+        self.member.refresh_from_db()
+        self.assertFalse(self.member.photo)
+        self.assertEqual(self.media_files(), [])
+
+    def test_s21_configured_pillow_pixel_limit_reports_dimensions(self):
+        # Pillow can also trip its guard at a configured threshold rather
+        # than a bomb-sized header: the public reason must be the same.
+        from unittest.mock import patch
+
+        with patch.object(Image, 'MAX_IMAGE_PIXELS', 100):
+            response = self.upload(image_bytes(size=(200, 200)))
+
+        self.assertEqual(response.status_code, 400)
+        self.assertEqual(response.json(), {'photo': [BOMB_MESSAGE]})
+        self.member.refresh_from_db()
+        self.assertFalse(self.member.photo)
+        self.assertEqual(self.media_files(), [])
+
     def test_s21_missing_photo_field_is_a_field_error(self):
         self.login(self.admin)
         response = self.client.post(PHOTO_URL.format(self.member.pk), {})
@@ -267,6 +313,61 @@ class PhotoReplacementTests(PhotoApiTestCase):
         self.assertEqual([path for path in self.media_files() if path.is_file()], [
             Path(settings.MEDIA_ROOT) / previous_name
         ])
+
+    def test_s21_failed_previous_file_deletion_does_not_fail_the_replacement(self):
+        from unittest.mock import patch
+
+        first = self.upload(image_bytes(size=(400, 200)), name='first.png')
+        self.assertEqual(first.status_code, 200)
+        _, before, _ = stored_image(self.member)
+        previous_name = self.member.photo.name
+
+        self.client.raise_request_exception = False
+        with patch(
+            'apps.members.photos.default_storage.delete',
+            side_effect=OSError('read-only media'),
+        ) as delete:
+            response = self.upload(image_bytes(size=(600, 300)), name='second.png')
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json()['photo'], PHOTO_URL.format(self.member.pk))
+        delete.assert_called_once_with(previous_name)
+        _, after, _ = stored_image(self.member)
+        self.assertNotEqual(after, before)
+        self.assertCountEqual(
+            [path for path in self.media_files() if path.is_file()],
+            [
+                Path(settings.MEDIA_ROOT) / previous_name,
+                Path(settings.MEDIA_ROOT) / self.member.photo.name,
+            ],
+        )
+
+    def test_s21_delete_helpers_treat_cleanup_failure_as_best_effort(self):
+        from unittest.mock import patch
+
+        from apps.members.photos import process_photo, replace_member_photo
+
+        first = self.upload(image_bytes(size=(100, 100)), name='first.png')
+        self.assertEqual(first.status_code, 200)
+        self.member.refresh_from_db()
+        previous_name = self.member.photo.name
+        encoded = process_photo(image_bytes(size=(200, 100)))
+
+        with patch(
+            'apps.members.photos.default_storage.delete',
+            side_effect=PermissionError('denied'),
+        ) as delete:
+            stored_name = replace_member_photo(self.member, encoded, self.reception)
+
+        self.assertEqual(delete.call_args.args, (previous_name,))
+        self.assertEqual(stored_name, self.member.photo.name)
+        self.member.refresh_from_db()
+        self.assertEqual(self.member.photo.name, stored_name)
+        self.assertEqual(self.member.updated_by, self.reception)
+        self.assertTrue((Path(settings.MEDIA_ROOT) / previous_name).is_file())
+        _, data, _ = stored_image(self.member)
+        with Image.open(io.BytesIO(data)) as image:
+            self.assertEqual(image.size, (200, 100))
 
     def test_s21_a_failed_database_write_leaves_no_orphan_file(self):
         from unittest.mock import patch

@@ -69,6 +69,10 @@ def process_photo(raw):
             encoded = output.getvalue()
     except PhotoError:
         raise
+    except (Image.DecompressionBombError, Image.DecompressionBombWarning) as exc:
+        # Pillow raises these while opening or decoding oversized images,
+        # before the code's own ceiling can report the real reason (S21).
+        raise PhotoError(DECOMPRESSION_BOMB_MESSAGE) from exc
     except Exception as exc:
         # Pillow plugins signal malformed input with many different exception
         # types; none of them may escape as a 500 (S21).
@@ -95,5 +99,11 @@ def replace_member_photo(member, encoded, actor):
         default_storage.delete(stored_name)
         raise
     if previous and previous != stored_name:
-        default_storage.delete(previous)
+        try:
+            default_storage.delete(previous)
+        except Exception:
+            # The new file and the row are already committed: the upload
+            # succeeded. A leaked old file is preferable to telling the
+            # client the request failed (S21).
+            pass
     return stored_name
