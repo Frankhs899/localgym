@@ -23,7 +23,7 @@ que lo pinta (shell, login y perfil), nunca globalmente: sobre una tarjeta clara
 - **Shell de los artboards:** el comportamiento del shell (toggle del nav, Escape, scrim)
   vive una sola vez en `design/design-system/shell.js` y se carga con un `<script src>`
   clásico, nunca inlineado ni como módulo (los boards se abren por `file://`, donde los
-  módulos quedan bloqueados por CORS). Board 05 lo usa; 01, 02 y 04 conservan su copia
+  módulos quedan bloqueados por CORS). Boards 05 y 06 lo usan; 01, 02 y 04 conservan su copia
   inline —la de 04 es idéntica a `shell.js`— como deuda de migración; 03 no tiene shell
   (login, sin nav). Requisito del board que carga `shell.js`: deben existir `#menu-btn` y
   `.scrim` —el script hace `document.querySelector('.scrim')`, el primer `.scrim` en
@@ -139,7 +139,8 @@ Los 19 valores anteriores (`1 2 3 4 5 6 7 8 9 10 12 14 16 18 20 22 24 26`) no so
 ninguna declaración de `padding`, `margin`, `gap`, `row-gap` ni `column-gap`. Lo que conserva
 su número propio es la geometría, no el ritmo: los `1px` ópticos de `th .cellmail` y de
 `.errline svg`, el `-1px` del `.sr-only`, y el `right:6px` que ancla dentro del campo al
-control "Mostrar" en `.reveal` y al candado del input de solo lectura en `05-field-states.html`.
+control "Mostrar" en `.reveal`, al candado del input de solo lectura en
+`05-field-states.html` y a la flecha del select de parentesco en `06-socio-alta.html`.
 Mover esos valores rompe una alineación, no un sistema.
 
 Un componente elige el rol, no el número: si un trabajo no entra en ningún paso, el
@@ -180,6 +181,12 @@ Reglas heredadas del artboard; cualquier implementación nueva las respeta.
   `outline-color` medido seguía leyéndose `--accent`. Estado inválido: borde `--danger`,
   `aria-invalid` en el control y `aria-describedby` apuntando al nodo `role="alert"` de ese
   campo; los tres cambian juntos o el estado miente.
+- **Aviso no bloqueante** — mensaje que informa sin invalidar un campo (R9 de issue #5:
+  teléfono duplicado, puede ser un familiar): nunca `--danger`, nunca `aria-invalid`, nunca
+  en el slot de error del campo. El bloque vive en su propio lugar del formulario, con
+  fondo `--panel-2`, borde `--line-strong`, texto `--text-2` (metadatos del dato en
+  `--text`) y anuncio por `role="status"`, no por `role="alert"`: no interrumpe, informa.
+  Fuente: `06-socio-alta.html` (#44).
 - **Deshabilitado y solo lectura — dos estados, no variaciones del mismo gris.**
   *Deshabilitado* dice **la acción no aplica**: el control
   se queda como lo muestra el board 02 hoy —dos valores, no uno: `opacity:.45` para los
@@ -283,8 +290,9 @@ Reglas heredadas del artboard; cualquier implementación nueva las respeta.
 ## Known Gaps
 
 - **Excepciones de geometría** — `th .cellmail` (nombre→email), `.errline svg`, el `-1px` del
-  `.sr-only` y el `right:6px` anclado dentro del campo — `.reveal` y el candado del input de
-  solo lectura (`05-field-states.html`), registradas en esta viñeta y en el Espaciado: fuera
+  `.sr-only` y el `right:6px` anclado dentro del campo — `.reveal`, el candado del input de
+  solo lectura (`05-field-states.html`) y la flecha del select de parentesco
+  (`06-socio-alta.html`), registradas en esta viñeta y en el Espaciado: fuera
   de la escala a propósito, porque son posición y no ritmo; moverlas rompe la alineación y,
   en la celda, saca la fila del límite.
 - **Self-hosting de tipografías:** resuelto en T9 — las tres familias viven en
@@ -316,10 +324,10 @@ Reglas heredadas del artboard; cualquier implementación nueva las respeta.
   credenciales) y `04-perfil.html` (variante administradora y variante profesor de solo
   lectura, entregadas como T8 de #27). A board 02 solo no asisten: ese board es la dirección
   ratificada de #27, y estas pantallas derivan del mismo documento, no del board.
-  Lo que no tiene artboard en ninguna parte es otra cosa: el formulario de alta de socio,
-  el modal de baja y cualquier pantalla de membresías/pagos (dominio de issue #6) —
-  artboards pendientes; sus reglas escritas acá, cuando ya están escritas, valen solo como
-  contrato declarado (#44), no como visual ratificado.
+  Lo que no tiene artboard en ninguna parte es otra cosa: el modal de baja y cualquier
+  pantalla de membresías/pagos (dominio de issue #6) — artboards pendientes; sus reglas
+  escritas acá, cuando ya están escritas, valen solo como contrato declarado (#44), no como
+  visual ratificado. El alta de socio está ratificada en `06-socio-alta.html` (#44).
 - **Tokens no usados por el artboard y sin veredicto:** ninguna. El `:root` del artboard es
   exactamente el conjunto de la tabla, sin residuos.
 
