@@ -1,0 +1,496 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Detalle y edición de socio · Sistema de gestión LocalGym</title>
+<style>
+    /* Self-hosted: latin subset, SIL OFL 1.1 (frontend/public/fonts/*-OFL.txt).
+       The POS runs on a gym PC with no internet, so no font may leave the machine.
+       Dependencia fuera de este board: los cuatro .woff2 de frontend/public/fonts.
+       Si falta uno el board NO avisa: cae en silencio a la fuente del sistema. La
+       sonda permanente lo verifica antes de dar por buena una captura (#44 T6). */
+    @font-face{font-family:"Inter";font-style:normal;font-weight:400 700;font-display:swap;src:url("../../frontend/public/fonts/inter-latin-normal.woff2") format("woff2")}
+    @font-face{font-family:"Playfair Display";font-style:normal;font-weight:400 900;font-display:swap;src:url("../../frontend/public/fonts/playfair-display-latin-normal.woff2") format("woff2")}
+    @font-face{font-family:"Playfair Display";font-style:italic;font-weight:400 900;font-display:swap;src:url("../../frontend/public/fonts/playfair-display-latin-italic.woff2") format("woff2")}
+    @font-face{font-family:"JetBrains Mono";font-style:normal;font-weight:400 700;font-display:swap;src:url("../../frontend/public/fonts/jetbrains-mono-latin-normal.woff2") format("woff2")}
+  </style>
+<style>
+  :root{
+    /* El mismo conjunto de 42 tokens de boards 02/05/06: este board no introduce ninguno. */
+    --bg:#080A0C;
+    --panel:#101317;
+    --panel-2:#171A1F;
+    --line:#22262C;
+    --line-strong:#2E333A;
+    --surface-invert:#FFFFFF;
+    --scrim:rgba(4,6,9,.55);
+    --shell:#0B0E11;
+    --text:#F3F5F7;
+    --muted:#A0A6AF;
+    --text-2:#C6CBD4;
+    --faint:#7C828D;
+    --accent:#EFFF00;
+    --accent-soft:rgba(239,255,0,.12);
+    --accent-ink:#0A0C11;
+    --accent-hover:#DCEB00;
+    --ok-bg:#0E2A22;
+    --ok-line:#2B5C4A;
+    --ok-text:#6FD3A0;
+    --off-bg:#191C21;
+    --off-line:#2E333A;
+    --off-text:#C3C8D0;
+    --danger:#FF7A6E;
+
+    --fs-label:11px;
+    --fs-meta:12px;
+    --fs-body:14px;
+    --fs-head:16px;
+    --fs-title:20px;
+
+    --radius-control:4px;
+    --radius-panel:10px;
+    --radius-pill:999px;
+
+    --space-unit:4px;
+    --space-tight:calc(var(--space-unit) * 1);
+    --space-inset:calc(var(--space-unit) * 2);
+    --space-stack:calc(var(--space-unit) * 3);
+    --space-group:calc(var(--space-unit) * 4);
+    --space-section:calc(var(--space-unit) * 6);
+    --space-page:calc(var(--space-unit) * 8);
+    --space-hero:calc(var(--space-unit) * 12);
+
+    --font-display:"Playfair Display",Georgia,"Times New Roman",serif;
+    --font-ui:"Inter",system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;
+    --font-mono:"JetBrains Mono",ui-monospace,"Cascadia Mono",Consolas,"Liberation Mono",Menlo,monospace;
+  }
+  *{box-sizing:border-box}
+  html{background:var(--bg);color-scheme:dark}
+  body{
+    margin:0;
+    color:var(--text);
+    background:var(--bg);
+    font-family:var(--font-ui);
+    font-size:var(--fs-body);
+    line-height:1.45;
+  }
+  .num,.doc{font-family:var(--font-mono);font-variant-numeric:tabular-nums}
+  :focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+  .sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;border:0}
+  button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
+
+  /* Shell (idéntico a boards 02/04/05/06): el comportamiento vive en shell.js. */
+  .shell{display:flex;min-height:100vh}
+  .sidebar{
+    width:230px;flex:none;background:var(--shell);
+    border-right:1px solid var(--line-strong);
+    display:flex;flex-direction:column;justify-content:space-between;
+    padding:var(--space-group) var(--space-stack);
+  }
+  .brand{display:flex;align-items:center;gap:var(--space-inset);font-family:var(--font-display);font-size:var(--fs-head);font-weight:700;padding:0 var(--space-inset);margin:0 0 var(--space-group);color:var(--text)}
+  .brand svg{background:var(--surface-invert);color:var(--accent-ink);border-radius:var(--radius-control);padding:var(--space-tight);flex:none}
+  .nav ul{list-style:none;margin:0;padding:0;display:grid;gap:var(--space-tight)}
+  .nav a{
+    display:block;padding:var(--space-inset);border-radius:var(--radius-control);
+    color:var(--text);text-decoration:none;font-size:var(--fs-body);
+    transition:background .12s ease,color .12s ease;
+  }
+  .nav a:hover{background:var(--panel);color:var(--text)}
+  .nav a[aria-current="page"]{background:var(--surface-invert);color:var(--accent-ink);font-weight:600}
+  .sidebar .foot{font-family:var(--font-mono);padding:0 var(--space-inset);font-size:var(--fs-meta);color:var(--text-2)}
+  .sidebar .foot .hint{line-height:1.5;margin-bottom:var(--space-inset)}
+  .sidebar .foot a{color:var(--text-2);text-decoration:underline}
+  .sidebar .foot a:hover{color:var(--text)}
+
+  .content{flex:1;min-width:0;display:flex;flex-direction:column}
+  .topbar{
+    position:sticky;top:0;z-index:20;
+    display:flex;align-items:center;gap:var(--space-stack);
+    padding:var(--space-inset) var(--space-section);background:var(--panel);border-bottom:1px solid var(--line);
+  }
+  .topbar .who{margin-left:auto;display:flex;align-items:center;gap:var(--space-inset);font-size:var(--fs-body)}
+  .who .avatar{
+    width:30px;height:30px;border-radius:var(--radius-pill);flex:none;
+    background:var(--panel-2);border:1px solid var(--line-strong);color:var(--text);
+    display:grid;place-items:center;font-size:var(--fs-meta);font-weight:700;
+  }
+  .who b{font-weight:600}
+  .who .role{color:var(--text-2);font-size:var(--fs-meta)}
+  .logout{padding:var(--space-tight) var(--space-stack);border:1px solid var(--line-strong);border-radius:var(--radius-control);font-size:var(--fs-meta);color:var(--text-2)}
+  .logout:hover{color:var(--text);background:var(--panel-2)}
+  .menu-btn{display:none;padding:var(--space-inset) var(--space-stack);border:1px solid var(--line-strong);border-radius:var(--radius-control);font-size:var(--fs-body)}
+  .main{flex:1;min-width:0}
+
+  /* Botones (regla del sistema) */
+  .btn{
+    display:inline-flex;align-items:center;gap:var(--space-tight);
+    padding:var(--space-tight) var(--space-inset);border-radius:var(--radius-control);font-weight:600;font-size:var(--fs-body);
+    border:1px solid transparent;transition:background .12s ease,border-color .12s ease;
+    white-space:nowrap;min-height:36px;
+  }
+  .btn-primary{background:var(--accent);color:var(--accent-ink)}
+  .btn-primary:hover{background:var(--accent-hover)}
+  .btn-ghost{border-color:var(--line-strong);color:var(--text)}
+  .btn-ghost:hover{background:var(--panel-2)}
+  .btn-sm{min-height:0;padding:var(--space-tight) var(--space-inset);font-size:var(--fs-meta);font-weight:500}
+  /* Acción destructiva: el token --danger va en texto y borde (uso ratificado en la
+     tabla de Croma); el relleno sigue transparente: no es el botón primario. */
+  .btn-baja{border-color:var(--danger);color:var(--danger)}
+  .btn-baja:hover{background:var(--panel-2)}
+
+  /* --- Pantalla: detalle y edición de socio --- */
+  .boardnote{margin:0;padding:var(--space-group) var(--space-section) 0;font-size:var(--fs-meta);color:var(--muted)}
+  .page{max-width:720px;padding:var(--space-stack) var(--space-section) var(--space-page)}
+  .pagehead{display:flex;align-items:baseline;gap:var(--space-stack);flex-wrap:wrap;margin:0 0 var(--space-group)}
+  .pagehead h1{margin:0;font-family:var(--font-display);font-size:var(--fs-title);font-weight:700;letter-spacing:-.01em}
+  .pagehead .count{font-family:var(--font-mono);font-size:var(--fs-meta);color:var(--muted)}
+
+  .panel{
+    padding:var(--space-group);margin:0 0 var(--space-group);
+    background:var(--panel);border:1px solid var(--line-strong);border-radius:var(--radius-panel);
+  }
+  .panel:last-child{margin-bottom:0}
+  .panel-title{margin:0 0 var(--space-tight);font-family:var(--font-display);font-size:var(--fs-head);font-weight:600;color:var(--text)}
+  .panel-sub{margin:0 0 var(--space-group);font-size:var(--fs-meta);color:var(--muted)}
+
+  /* Ficha de lectura: filas de etiqueta/valor dentro de la tarjeta, separadas por el
+     mismo hairline --line que separa filas de tabla. La etiqueta es --muted a --fs-label
+     en mayúsculas con tracking; el dato es --text a --fs-body, y documento y teléfono en
+     mono con tabular-nums. El correo es dato secundario: --text-2, como el email de la
+     fila de la tabla. El estado es un chip en su propia fila (bloque propio, nunca
+     concatenado al texto). */
+  .datarow{display:grid;grid-template-columns:180px minmax(0,1fr);gap:var(--space-stack);align-items:baseline;padding:var(--space-stack) 0;border-top:1px solid var(--line)}
+  .dt-label{font-size:var(--fs-label);text-transform:uppercase;letter-spacing:.06em;color:var(--muted)}
+  .dt-value{margin:0;font-size:var(--fs-body);color:var(--text);overflow-wrap:anywhere}
+  .dt-value.sec{color:var(--text-2)}
+  .chip{display:inline-flex;align-items:center;padding:0 var(--space-inset);min-height:24px;border-radius:var(--radius-pill);font-size:var(--fs-meta);font-weight:600;border:1px solid var(--ok-line);background:var(--ok-bg);color:var(--ok-text)}
+
+  /* Retrato (S3): la cara del socio, nunca el documento. Avatar de 56px con iniciales
+     sobre --panel-2 y borde --line-strong; la baja conserva el archivo y los tres roles
+     lo ven. */
+  .portrait{display:flex;align-items:center;gap:var(--space-group);padding:0 0 var(--space-group)}
+  .portrait .pic{
+    width:56px;height:56px;border-radius:var(--radius-pill);flex:none;
+    background:var(--panel-2);border:1px solid var(--line-strong);color:var(--text-2);
+    display:grid;place-items:center;font-weight:700;
+  }
+  .portrait .p-copy{margin:0 0 var(--space-tight);font-size:var(--fs-meta);color:var(--text-2)}
+  .portrait .p-meta{margin:0;font-size:var(--fs-meta);color:var(--muted)}
+
+  .fgrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:var(--space-stack) var(--space-group)}
+  .fgrid .full{grid-column:1 / -1}
+  .field{min-width:0}
+
+  /* El campo es la regla del Input del sistema: fondo --panel, borde --line-strong,
+     --radius-control, 36px con line-height:16px, foco --accent. */
+  .field input,.field select{
+    width:100%;min-height:36px;padding:var(--space-inset) var(--space-stack);
+    font-family:inherit;font-size:var(--fs-body);line-height:16px;
+    background:var(--panel);border:1px solid var(--line-strong);border-radius:var(--radius-control);
+    color:var(--text);
+  }
+  .field input::placeholder{color:var(--faint)}
+  /* La flecha del select: control quieto anclado right:6px, la excepción de geometría
+     compartida por el .reveal, el candado y esta flecha; reserva calc(--fs-meta +
+     --space-tight + 6px). Sin esto Chrome impone line-height:normal y el control mide 37px. */
+  .selwrap{position:relative}
+  .selwrap select{appearance:none;padding-right:calc(var(--fs-meta) + var(--space-tight) + 6px)}
+  .chev{position:absolute;right:6px;top:50%;transform:translateY(-50%);
+    width:var(--fs-meta);height:var(--fs-meta);color:var(--muted);pointer-events:none}
+  .flabel{display:block;margin-bottom:var(--space-tight);font-size:var(--fs-label);text-transform:uppercase;letter-spacing:.06em;color:var(--muted)}
+
+  /* Tipo de documento: el segmentado de board 02 tal cual (botón 34px con
+     line-height:16px, contenedor --panel, divisor --line, foco inset con radio derivado). */
+  .seg{display:inline-flex;background:var(--panel);border:1px solid var(--line-strong);border-radius:var(--radius-control)}
+  .seg button{
+    display:inline-flex;align-items:center;gap:var(--space-tight);
+    min-height:34px;padding:var(--space-inset) var(--space-stack);
+    font-size:var(--fs-body);line-height:16px;color:var(--text-2);
+    border-left:1px solid var(--line);
+  }
+  .seg button:first-child{border-left:0;border-top-left-radius:calc(var(--radius-control) - 1px);border-bottom-left-radius:calc(var(--radius-control) - 1px)}
+  .seg button:last-child{border-top-right-radius:calc(var(--radius-control) - 1px);border-bottom-right-radius:calc(var(--radius-control) - 1px)}
+  .seg button:hover{background:var(--panel-2);color:var(--text)}
+  .seg button[aria-pressed="true"]{background:var(--accent-soft);color:var(--accent);font-weight:600}
+  .seg button:focus-visible{outline-offset:-2px;border-radius:0}
+  .seg button:first-child:focus-visible{border-radius:calc(var(--radius-control) - 1px) 0 0 calc(var(--radius-control) - 1px)}
+  .seg button:last-child:focus-visible{border-radius:0 calc(var(--radius-control) - 1px) calc(var(--radius-control) - 1px) 0}
+
+  /* Contacto de emergencia: grupo fieldset+legend separado por superficie --panel-2. */
+  .emerg{background:var(--panel-2);border:0;border-radius:var(--radius-control);padding:var(--space-group);margin:var(--space-group) 0 0}
+  .emerg legend{padding:0 var(--space-tight);font-size:var(--fs-label);font-weight:600;text-transform:uppercase;letter-spacing:.08em;color:var(--muted)}
+
+  /* R7 — documento de solo lectura para recepcion (regla ratificada de boards 02/05):
+     el valor vive en --text-2 por ser dato, el candado en --muted anclado right:6px.
+     .docwrap es el envoltorio de SOLO el input (input + glifo, sin label): el candado se
+     centra contra el campo de 36px, no contra el bloque etiqueta+input — la misma
+     construcción que .passwrap del login, corrección T2. */
+  .docwrap{position:relative}
+  .docfield input{
+    width:100%;min-height:36px;padding:var(--space-inset) var(--space-stack);
+    font-family:var(--font-mono);font-variant-numeric:tabular-nums;
+    font-size:var(--fs-body);line-height:16px;
+    background:var(--panel);border:1px solid var(--line-strong);border-radius:var(--radius-control);
+    color:var(--text);
+  }
+  .docfield.readonly input{color:var(--text-2);padding-right:calc(var(--fs-meta) + var(--space-tight) + 6px)}
+  .lock{
+    position:absolute;right:6px;top:50%;transform:translateY(-50%);
+    width:var(--fs-meta);height:var(--fs-meta);
+    color:var(--muted);pointer-events:none;
+  }
+
+  /* Anotaciones del board (como .rule de boards 05/06): comentario, no UI. */
+  .rule{margin:var(--space-tight) 0 0;font-size:var(--fs-meta);color:var(--muted)}
+  .rule b{color:var(--text-2);font-weight:600}
+  .nota{margin:var(--space-tight) 0 0;font-size:var(--fs-meta);color:var(--text-2)}
+  .actions{display:flex;gap:var(--space-stack);align-items:center;margin:var(--space-group) 0 0}
+
+  /* --- Responsive (reglas del shell) --- */
+  @media (max-width: 900px){
+    .sidebar{
+      position:fixed;inset:49px auto 0 0;width:260px;z-index:40;
+      transform:translateX(-105%);transition:transform .18s ease;
+      border-right:1px solid var(--line-strong);
+    }
+    body.nav-open .sidebar{transform:none}
+    .menu-btn{display:inline-block}
+    .scrim{position:fixed;inset:49px 0 0;background:var(--scrim);z-index:35;display:none}
+    body.nav-open .scrim{display:block}
+  }
+  @media (max-width: 700px){
+    .topbar{padding:var(--space-inset) var(--space-stack)}
+    .page{padding:var(--space-stack) var(--space-stack) var(--space-section)}
+    .boardnote{padding:var(--space-stack) var(--space-stack) 0}
+    .panel{padding:var(--space-stack)}
+    .fgrid{grid-template-columns:minmax(0,1fr)}
+    .pagehead{margin-bottom:var(--space-stack)}
+    .datarow{grid-template-columns:minmax(0,1fr)}
+    .portrait{flex-wrap:wrap}
+  }
+  @media (prefers-reduced-motion: reduce){
+    *{transition:none !important;animation:none !important}
+  }
+</style>
+</head>
+<body>
+
+<div class="shell">
+
+  <aside class="sidebar" id="sidebar" aria-label="Navegación de secciones">
+    <div>
+      <p class="brand">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M6.5 6.5v11M17.5 6.5v11M3 9v6M21 9v6M9 12h6"/></svg>
+        LocalGym
+      </p>
+      <nav class="nav" aria-label="Secciones">
+        <ul>
+          <li><a href="#">Inicio</a></li>
+          <li><a href="#" aria-current="page">Socios</a></li>
+          <li><a href="#">Membresías</a></li>
+          <li><a href="#">Pagos</a></li>
+          <li><a href="#">Dashboard</a></li>
+          <li><a href="#">Respaldos</a></li>
+          <li><a href="#">Mi perfil</a></li>
+        </ul>
+      </nav>
+    </div>
+    <div class="foot">
+      <p class="hint">Versión POS offline-first. Los datos se respaldan localmente al cerrar el día.</p>
+      <p><a href="#">Admin Django</a></p>
+    </div>
+  </aside>
+
+  <div class="content">
+    <header class="topbar">
+      <button type="button" class="menu-btn" id="menu-btn" aria-expanded="false" aria-controls="sidebar">Menú</button>
+      <span class="who">
+        <span class="avatar" aria-hidden="true">DR</span>
+        <span><b>Diana Marcela Restrepo</b><br><span class="role">Admin (dueña)</span></span>
+      </span>
+      <button type="button" class="logout">Cerrar sesión</button>
+    </header>
+
+    <main class="main">
+
+      <p class="boardnote">Una lámina, el mismo registro en tres estados: ficha de lectura, edición (administración) y el documento de solo lectura que ve recepción. El modal de baja es artboard propio (T5 de #44): acá se pinta solo su gatillo.</p>
+
+      <div class="page">
+
+        <div class="pagehead">
+          <h1>Juana Pinzón Ardila</h1>
+          <span class="count">Socio #442 · alta 14/03/2024 · CC 1.028.337.465</span>
+        </div>
+
+        <!-- Estado 1 · ficha de lectura. Los datos no son controles: filas de
+             etiqueta/valor, no campos. -->
+        <section class="panel" aria-labelledby="ficha-t">
+          <h2 class="panel-title" id="ficha-t">Ficha del socio</h2>
+          <p class="panel-sub">Lo que los tres roles ven al abrir el registro.</p>
+
+          <!-- S3 — retrato: la cara del socio, nunca el documento. -->
+          <div class="portrait">
+            <span class="pic" aria-hidden="true">JP</span>
+            <div>
+              <p class="p-copy">Retrato del socio: la cara, nunca el documento de identidad.</p>
+              <p class="p-meta">La foto se ve por los tres roles y la baja la conserva. Los metadatos de ubicación se quitan al guardar.</p>
+              <button type="button" class="btn btn-ghost btn-sm" style="margin-top:var(--space-tight)">Reemplazar foto</button>
+            </div>
+          </div>
+
+          <div class="datarow">
+            <span class="dt-label">Documento</span>
+            <p class="dt-value">CC · <span class="num">1.028.337.465</span></p>
+          </div>
+          <div class="datarow">
+            <span class="dt-label">Nacimiento</span>
+            <p class="dt-value num">04/02/1998</p>
+          </div>
+          <div class="datarow">
+            <span class="dt-label">Teléfono</span>
+            <p class="dt-value num">317 408 2936</p>
+          </div>
+          <div class="datarow">
+            <span class="dt-label">Correo</span>
+            <p class="dt-value sec">juana.pinzon@gmail.com</p>
+          </div>
+          <div class="datarow">
+            <span class="dt-label">Contacto de emergencia</span>
+            <p class="dt-value">Carmen Elena Restrepo Vélez · Madre · <span class="num">310 452 6781</span></p>
+          </div>
+          <div class="datarow">
+            <span class="dt-label">Estado</span>
+            <p class="dt-value"><span class="chip">Activo</span></p>
+          </div>
+
+          <div class="actions">
+            <button type="button" class="btn btn-primary">Editar datos</button>
+            <!-- R5 — baja = inactivo, nunca DELETE: la copia dice «dar de baja». El gatillo
+                 apunta al modal propio de T5 (scrim --scrim, inert, Escape, foco al gatillo):
+                 su superficie y su interior los ratifica ese artboard, no este. -->
+            <button type="button" class="btn btn-baja">Dar de baja</button>
+          </div>
+          <p class="rule">R5 — el gatillo dice <b>dar de baja</b>, nunca eliminar, con <b>--danger</b> en texto y borde; el modal que lo abre se ratifica en T5. Editar datos pasa al panel de abajo.</p>
+        </section>
+
+        <!-- Estado 2 · edición (administración). Mismo registro, campos de siempre. -->
+        <section class="panel" aria-labelledby="editar-t">
+          <h2 class="panel-title" id="editar-t">Editar datos · administración</h2>
+          <p class="panel-sub">Todos los campos de la ficha vuelven a ser editables, incluido el número de documento.</p>
+          <form action="#" method="post" novalidate>
+            <div class="fgrid">
+
+              <!-- R7 — en administración el documento es un campo común: sin candado,
+                   valor --text. La restricción vive del lado del rol, no de este panel. -->
+              <div class="field">
+                <label class="flabel" for="doc-edit">Número de documento</label>
+                <input type="text" id="doc-edit" class="doc" value="1.028.337.465" autocomplete="off" inputmode="numeric">
+              </div>
+              <div class="field">
+                <span class="flabel" id="tipodoc-l">Tipo de documento</span>
+                <div class="seg" role="group" aria-labelledby="tipodoc-l">
+                  <button type="button" aria-pressed="true">CC</button>
+                  <button type="button" aria-pressed="false">TI</button>
+                  <button type="button" aria-pressed="false">CE</button>
+                  <button type="button" aria-pressed="false">Pasaporte</button>
+                </div>
+              </div>
+
+              <div class="field">
+                <label class="flabel" for="nombre">Nombre</label>
+                <input type="text" id="nombre" value="Juana" autocomplete="given-name">
+              </div>
+              <div class="field">
+                <label class="flabel" for="fnac" style="letter-spacing:.06em">Fecha de nacimiento</label>
+                <input type="text" id="fnac" class="doc" value="04/02/1998" autocomplete="off">
+              </div>
+              <div class="field">
+                <label class="flabel" for="tel">Teléfono</label>
+                <input type="tel" id="tel" class="doc" value="317 408 2936" autocomplete="tel" inputmode="tel">
+              </div>
+              <div class="field">
+                <label class="flabel" for="apellidos">Apellidos</label>
+                <input type="text" id="apellidos" value="Pinzón Ardila" autocomplete="family-name">
+              </div>
+              <div class="field full">
+                <label class="flabel" for="correo">Correo</label>
+                <input type="email" id="correo" value="juana.pinzon@gmail.com" autocomplete="email">
+              </div>
+
+            </div>
+
+            <!-- Contacto de emergencia: grupo fieldset+legend por superficie --panel-2. -->
+            <fieldset class="emerg">
+              <legend>Contacto de emergencia · los cuatro datos</legend>
+              <div class="fgrid">
+                <div class="field">
+                  <label class="flabel" for="em-nombres">Nombres</label>
+                  <input type="text" id="em-nombres" value="Carmen Elena" autocomplete="off">
+                </div>
+                <div class="field">
+                  <label class="flabel" for="em-apellidos">Apellidos</label>
+                  <input type="text" id="em-apellidos" value="Restrepo Vélez" autocomplete="off">
+                </div>
+                <div class="field">
+                  <label class="flabel" for="em-tel">Teléfono</label>
+                  <input type="tel" id="em-tel" class="doc" value="310 452 6781" inputmode="tel">
+                </div>
+                <div class="field">
+                  <label class="flabel" for="em-parentesco">Parentesco</label>
+                  <div class="selwrap">
+                    <select id="em-parentesco">
+                      <option selected>Madre</option>
+                      <option>Padre</option>
+                      <option>Hermano/a</option>
+                      <option>Pareja</option>
+                      <option>Otro</option>
+                    </select>
+                    <svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M7 10l5 5 5-5"/></svg>
+                  </div>
+                </div>
+              </div>
+            </fieldset>
+
+            <div class="actions">
+              <button type="submit" class="btn btn-primary">Guardar cambios</button>
+              <button type="button" class="btn btn-ghost">Cancelar</button>
+            </div>
+            <p class="rule">S5 — guardar cambios no toca membresías: eso sigue siendo dominio de #6, así que acá no hay insignia ni token de membresía.</p>
+          </form>
+        </section>
+
+        <!-- Estado 3 · variante recepcion. La restricción de R7 en el campo de
+             documento de la ficha: se ve, no se cambia. -->
+        <section class="panel" aria-labelledby="recepcion-t">
+          <h2 class="panel-title" id="recepcion-t">Variante recepcion · documento de solo lectura</h2>
+          <p class="panel-sub">Lo que cambia para recepción: el número de documento se ve, pero no se edita nada más de esta lámina.</p>
+          <div class="docfield readonly">
+            <label class="flabel" for="doc-rx">Número de documento</label>
+            <div class="docwrap">
+              <input type="text" id="doc-rx" class="doc" value="1.028.337.465" readonly
+                     aria-readonly="true" aria-describedby="doc-rx-expl" autocomplete="off" inputmode="numeric">
+              <svg class="lock" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                <rect x="5" y="11" width="14" height="9" rx="1.5"/>
+                <path d="M8.5 11V8a3.5 3.5 0 0 1 7 0V11"/>
+              </svg>
+            </div>
+          </div>
+          <p class="nota" id="doc-rx-expl" role="note">El documento lo edita un administrador; tu rol lo ve, pero no lo modifica.</p>
+          <!-- Medido (07-checks.mjs): valor --text-2 11.44:1 sobre --panel, candado --muted
+               7.60:1; centrado en ambos ejes contra el campo de 36px (delta 0.00px) y hueco
+               exterior right 6px, igual que el .passwrap del login. -->
+          <p class="rule">R7 — <b>se ve, no se cambia</b>: candado <b>--muted</b> anclado <b>right:6px</b>, valor <b>--text-2</b> con fondo y foco de siempre, <b>readonly + aria-readonly</b> y la explicación por <b>aria-describedby</b>. Nunca oculto el campo (el staff debe verlo) y nunca <b>disabled</b> ni <b>opacity</b>: un valor que hay que leer conserva contraste AA.</p>
+        </section>
+
+      </div>
+    </main>
+  </div>
+
+  <div class="scrim" aria-hidden="true"></div>
+</div>
+
+<script src="shell.js"></script>
+
+</body>
+</html>
