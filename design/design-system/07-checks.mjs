@@ -39,6 +39,27 @@
  * pair list (never a " ; " join, so a value containing the old separator - a browser
  * onerror message, say - can neither truncate nor mis-key another value, and every
  * recorded pageerror still gets reported).
+ *
+ * #44 T6-a additions:
+ *  shell static - no board carries an inline copy of the shell script any more. The
+ *               behaviour is owned by design/design-system/shell.js (T2); the
+ *               signature is the wiring only the shell owns (a .scrim lookup, the
+ *               nav-open toggle, an Escape handler conditioned on nav-open). The two
+ *               board-local extras boards 01/02 legitimately keep (focus the first
+ *               nav link after the shared toggle, click-outside close) hold none of
+ *               those, so they cannot false-positive.
+ *  shell wiring - on the boards that load it (01, 02, 04), shell.js ACTUALLY loads
+ *               and wires the nav: real click on #menu-btn opens (body.nav-open +
+ *               aria-expanded=true), a dispatched Escape closes with focus back on
+ *               the button, and a click on the .scrim element closes again. Behaviour
+ *               observed, never a src attribute asserted.
+ *  kv self-test - the decoder must invert the escaping --dump-dom performs on text
+ *               nodes (observed on this Chrome: & first as &amp;, then < and >), so a
+ *               literal "&lt;" in page text arrives as "&amp;lt;" and decodes back to
+ *               "&lt;" - NOT to "<" (R3-003: that corruption belongs to decoding
+ *               &amp; first; pinned so the order can never be "reordered" silently).
+ *  litter      - the tracked design dir holds no ._checks07-* stamp litter after a
+ *               run (swept on sight, names reported; see sweepLitter).
  */
 
 import {
@@ -95,7 +116,7 @@ function toAbs(src) {
 // Runs the page with the injected script, returns the <pre id="checksout"> payload.
 // NEVER throws (R3-2): any missing file, malformed page or Chrome failure becomes a
 // payload carrying a `fatal` entry, which the check layer reports as a FAIL line.
-function runChrome(pagePath, inject) {
+function runChrome(pagePath, inject, width) {
   try {
     const src = toAbs(readFileSync(pagePath, "utf8"));
     const at = src.toLowerCase().lastIndexOf("</body>");
@@ -106,7 +127,7 @@ function runChrome(pagePath, inject) {
     try {
       const dom = execFileSync(chrome, [
         "--headless=new", "--disable-gpu", "--no-sandbox",
-        "--virtual-time-budget=9000", "--window-size=1440,1000", "--dump-dom",
+        "--virtual-time-budget=9000", "--window-size=" + (width || 1440) + ",1000", "--dump-dom",
         pathToFileURL(resolve(tmp)).href,
       ], { encoding: "utf8", maxBuffer: 96 * 1024 * 1024, timeout: 60000, stdio: ["ignore", "pipe", "pipe"] });
       const m = dom.match(/<pre id="checksout">([\s\S]*?)<\/pre>/);
@@ -283,10 +304,15 @@ const MODAL_INJECT = `<script>
 })();
 </script>`;
 
-// R3-5: structured payload decode. dump-dom HTML-escapes text content (<, >, &),
-// so entities are decoded first; anything unreadable becomes a `fatal` entry rather
-// than an exception. Values can never be truncated or mis-keyed: each entry is a
-// two-element array.
+// Structured payload decode. dump-dom HTML-escapes text content, and on this Chrome
+// the escaping puts & first (& -> &amp;, < -> &lt;, > -> &gt; - observed on the real
+// binary). So the decode order here - entities BEFORE &amp; - is the safe one: a
+// literal "&lt;" in page text arrives as "&amp;lt;" and this order leaves it "&lt;"
+// (R3-003 claimed the opposite; the corruption belongs to decoding &amp; FIRST,
+// which turns a literal "&lt;" into "<"). The order is pinned by the kv self-test
+// so it never gets reordered silently. Anything unreadable becomes a `fatal` entry
+// rather than an exception. Values can never be truncated or mis-keyed: each entry
+// is a two-element array.
 function kv(payload) {
   const text = String(payload)
     .replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&amp;/g, "&");
@@ -308,11 +334,42 @@ function approx(v, target, tol) {
   return !isNaN(n) && Math.abs(n - target) <= tol;
 }
 
+// Self-test for kv(): the decoder must invert the escaping --dump-dom performs on
+// text nodes. The escaping of THIS Chrome was observed directly (& first as &amp;,
+// then < and >), so the named fixtures are encoded with it before decoding and must
+// come back byte-for-byte. The load-bearing case is the R3-003 sequence: a literal
+// "&lt;" in page text arrives as "&amp;lt;" and must decode back to the literal
+// "&lt;" (the &amp; and &gt; fixtures keep entity characters round-trip-safe too).
+function checkKvDecoder() {
+  const enc = (t) => String(t).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+  const fixtures = [
+    "plain text without surprises",
+    "Unexpected token '<' ...",
+    "a &lt; b",
+    "a &amp; b",
+    "x &gt; y",
+    "Cannot read properties of null (reading 'click')",
+    "<script src=\"shell.js\"></script>",
+    "&&&&;<><&",
+  ];
+  const bads = [];
+  for (const f of fixtures) {
+    let got;
+    try { got = kv(enc(JSON.stringify([[FATAL_KEY, f]])))[FATAL_KEY]; } catch (e) { got = "threw: " + e; }
+    if (got !== f) bads.push(JSON.stringify(f) + " -> " + JSON.stringify(got));
+  }
+  check("kv decoder inverts the dump-dom escape for every fixture", bads.length === 0, bads.join("; ") || "ok");
+}
+
 const failures = [];
 function check(name, ok, detail) {
   console.log((ok ? "PASS" : "FAIL") + "  " + name + (ok ? "" : "  -> " + detail));
   if (!ok) failures.push(name);
 }
+
+// The board's current source, read fresh: the derived counts (faces, stages) and the
+// static shell scan judge the board as it is on disk right now.
+function boardSource() { return readFileSync(BOARD, "utf8"); }
 
 // 1. Static: every url()/script src resolves on disk (no silent font fallback).
 function checkAssets() {
@@ -398,7 +455,83 @@ function checkRuntime() {
   check("no page/console error", !rx["pageerror"] && !rx[FATAL_KEY], rx["pageerror"] || rx[FATAL_KEY]);
 }
 
-// 6. Runtime: the baja modal (T5). Same pair-list plumbing; one scenario: open the
+// 3. Static/behaviour: the shared shell (T2). No board may carry an inline copy of
+// it, and on the boards that load it the shared file must actually wire the nav.
+// Signature for "inline copy": only the wiring the shell owns — a lookup of the
+// first .scrim, the nav-open toggle, or an Escape handler conditioned on nav-open.
+// The two board-local extras boards 01/02 keep (focusing the first nav link after
+// the shared toggle; closing on a click outside) hold none of those, so they never
+// false-positive, and board 07's modal script (its own Escape on !scrim.hidden)
+// stays out of range too.
+function checkShellInline() {
+  const numbered = readdirSync(dir).filter((f) => /^[0-9]{2}-.*\.html$/.test(f));
+  const offenders = [];
+  for (const f of numbered) {
+    const src = readFileSync(join(dir, f), "utf8");
+    for (const m of src.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script>/gi)) {
+      if (/\ssrc\s*=/.test(m[1])) continue; // loaded file, not an inlined copy
+      const body = m[2];
+      const shellLike =
+        /querySelector\(\s*['"]\.scrim['"]\s*\)/.test(body) ||
+        /classList\.toggle\(\s*['"]nav-open['"]/.test(body) ||
+        /key\s*===\s*['"]Escape['"]\s*&&\s*document\.body\.classList\.contains\(\s*['"]nav-open['"]/.test(body);
+      if (shellLike) { offenders.push(f); break; }
+    }
+  }
+  check("no board carries an inline copy of the shell script (" + numbered.length + " boards scanned)",
+    offenders.length === 0, offenders.join(", ") || "ok");
+}
+
+// Behaviour: shell.js loads and wires the nav on the boards that reference it.
+// Observed clicks and key events, not a src attribute: open via a real click on
+// #menu-btn (body.nav-open + aria-expanded), close via a dispatched Escape (class
+// cleared, aria-expanded back to false), reopen and close via a click on the first
+// .scrim element. #menu-btn and .scrim are the script's own documented requirements.
+const SHELL_BOARD_INJECT = `<script>
+(function(){
+  var res=[], out=document.createElement('pre'); out.id='checksout';
+  function flush(){out.textContent=JSON.stringify(res);}
+  function push(k,v){res.push([k,String(v)]);flush();}
+  window.addEventListener('error',function(ev){push('pageerror',String(ev.message));});
+  try{
+    var mb=document.getElementById('menu-btn');
+    var sc=document.querySelector('.scrim');
+    push('mb',!!mb);
+    push('scrim',!!sc);
+    if(!mb||!sc){throw new Error('missing #menu-btn or .scrim: the shared shell cannot wire this board');}
+    mb.click();
+    push('open',document.body.classList.contains('nav-open'));
+    push('aria',mb.getAttribute('aria-expanded'));
+    document.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',bubbles:true}));
+    push('closed',!document.body.classList.contains('nav-open'));
+    push('ariaAfter',mb.getAttribute('aria-expanded'));
+    push('focusBack',document.activeElement===mb);
+    mb.click();
+    push('reopen',document.body.classList.contains('nav-open'));
+    sc.click();
+    push('closedByScrim',!document.body.classList.contains('nav-open'));
+    push('ariaScrim',mb.getAttribute('aria-expanded'));
+  }catch(e){push('fatal',String(e.message));}
+  out.textContent=JSON.stringify(res);
+  document.body.appendChild(out);
+})();
+</script>`;
+function checkShellWiring() {
+  // Probed at 800px (inside the <=900 breakpoint): #menu-btn is display:none at
+  // desktop, and focus() on a non-rendered element is silently ignored there - the
+  // behaviour being asserted exists exactly where the nav toggle exists.
+  for (const name of ["01-command-dark.html", "02-neutral-signal.html", "04-perfil.html"]) {
+    const w = kv(runChrome(join(dir, name), SHELL_BOARD_INJECT, 800));
+    const ok = w["mb"] === "true" && w["scrim"] === "true" && w["open"] === "true" && w["aria"] === "true"
+      && w["closed"] === "true" && w["ariaAfter"] === "false" && w["focusBack"] === "true"
+      && w["reopen"] === "true" && w["closedByScrim"] === "true" && w["ariaScrim"] === "false"
+      && !w["pageerror"] && !w[FATAL_KEY];
+    check("shell.js wires the nav: open/aria/Escape(scrim close) behavior — " + name,
+      ok, JSON.stringify(w).slice(0, 220));
+  }
+}
+
+// 4. Runtime: the baja modal (T5). Same pair-list plumbing; one scenario: open the
 // modal from the trigger, assert inert/no-aria-hidden on the background, close it with
 // a real dispatched Escape keydown, assert focus back on the trigger, reopen and assert
 // the confirm button destroys nothing in the window (the baja is a confirmation). Tag
@@ -426,12 +559,18 @@ function checkModal() {
     check("dialog semantics (role dialog, aria-modal, labelled by its heading)",
       m["dlg.role"] === "dialog" && m["dlg.modal"] === "true" && !!m["dlg.title"],
       "role=" + m["dlg.role"] + " modal=" + m["dlg.modal"] + " title=" + m["dlg.title"]);
-    check("confirm does not destroy (veil closes; chip + doc value unchanged)",
-      m["confirm.hidden"] === "true" && m["chip.before"] === m["chip.after"] && m["doc.before"] === m["doc.after"],
-      "hidden=" + m["confirm.hidden"] + " chip=" + m["chip.before"] + "/" + m["chip.after"] + " doc=" + m["doc.before"] + "/" + m["doc.after"]);
-    check("board paints the 3 states (live hidden, open stage, decision ring)",
-      m["states.stages"] === "2" && m["states.staticOpen"] === "true" && m["states.isFocus"] === "true",
-      "stages=" + m["states.stages"] + " open=" + m["states.staticOpen"] + " ring=" + m["states.isFocus"]);
+    check("confirm does not destroy (chip PRESENT and unchanged, doc value PRESENT and unchanged)",
+      m["confirm.hidden"] === "true" && !!m["chip.before"] && m["chip.before"] === m["chip.after"] && !!m["doc.before"] && m["doc.before"] === m["doc.after"],
+      "hidden=" + m["confirm.hidden"] + " chipBefore=" + JSON.stringify(m["chip.before"]) + " chipAfter=" + JSON.stringify(m["chip.after"]) + " doc=" + m["doc.before"] + "/" + m["doc.after"]);
+    // R3-003 of the T5 review: the STAGE count is derived from the stage markup the
+    // board itself declares (same plasticity rule the fonts count already follows);
+    // a legitimate added static stage no longer fails the probe on a literal, while
+    // the behaviours the rule ratifies (the painted open stage and the focus ring)
+    // still must hold.
+    const stageCount = (boardSource().match(/<div class="stage"[^>]*>/g) || []).length;
+    check("board paints its declared modal stages (derived " + stageCount + ", plus the painted open stage and focus ring)",
+      m["states.stages"] === String(stageCount) && m["states.staticOpen"] === "true" && m["states.isFocus"] === "true",
+      "stages=" + m["states.stages"] + "/" + stageCount + " open=" + m["states.staticOpen"] + " ring=" + m["states.isFocus"]);
   }
   const copy = [m["dlg.copy"], m["copy.open"], m["copy.decision"]];
   check("ratified copy in every dialog ('dar de baja', never 'eliminar', native trigger)",
@@ -441,26 +580,35 @@ function checkModal() {
   check("no page/console error (modal pass)", !m["pageerror"] && !m[FATAL_KEY], m["pageerror"] || m[FATAL_KEY] || "");
 }
 
-// Startup sweep (R3-3 migration): stamped copies an older probe version could have
-// left in this directory after a hard kill are removed. T5-era advisory: a concurrent
-// run may still be holding ITS stamped copy — those now live in the OS temp with a
-// random name per run — so only legacy litter older than an hour is swept, never a
-// file another fresh run could be reading.
+// Startup sweep. The current scheme NEVER writes into the tracked directory: the
+// stamped copies live in this process's own OS-temp dir (mkdtempSync above) under a
+// per-run random name, so a concurrent run of this tool cannot own a ._checks07-*
+// file here and a sweep with no age gate can never unlink something it needs.
+// Anything matching the legacy stamp pattern in this directory is therefore litter
+// from a dead OLD-scheme run (e.g. a hard kill), whatever its age: R3-002 of the T5
+// review removed the one-hour gate that swept it silently late (or never, on a
+// crashed box), and the sweep now reports exactly which files it removed.
 function sweepLitter() {
-  const LITTER_AGE_MS = 60 * 60 * 1000;
-  let swept = 0;
+  const removed = [];
   try {
     for (const f of readdirSync(dir)) {
       if (/^._checks07-/.test(f)) {
-        try {
-          if (Date.now() - statSync(join(dir, f)).mtimeMs > LITTER_AGE_MS) {
-            unlinkSync(join(dir, f)); swept++;
-          }
-        } catch {}
+        try { unlinkSync(join(dir, f)); removed.push(f); } catch {}
       }
     }
   } catch {}
-  return swept;
+  return removed;
+}
+
+// After the unconditional sweep the tracked directory must hold no stamp litter:
+// a leftover here means one more run will report the directory as clean while it
+// holds a dead run's stamped board copy - the blind window R3-002 closed, pinned as
+// a real check so it can never regress silently again.
+function checkLitter(swept) {
+  let left = [];
+  try { left = readdirSync(dir).filter((f) => /^._checks07-/.test(f)); } catch {}
+  check("tracked design dir holds no ._checks07-* stamp litter (swept this run: " + swept.length + ")",
+    left.length === 0, (left.length ? "still present: " + left.join(", ") : "ok") + (swept.length ? " (swept: " + swept.join(", ") + ")" : ""));
 }
 
 function main() {
@@ -472,9 +620,13 @@ function main() {
     const swept = sweepLitter();
     checkAssets();
     checkProse();
+    checkKvDecoder();
     checkRuntime();
+    checkShellInline();
+    checkShellWiring();
     checkModal();
-    if (swept) console.log("NOTE  swept " + swept + " stale ._checks07-* stamped copy(s) from the design dir");
+    checkLitter(swept);
+    if (swept.length) console.log("NOTE  swept stamp litter from the design dir: " + swept.join(", "));
   } catch (e) {
     if (!/board missing/.test(String(e))) {
       check("probe self-check", false, "unhandled: " + (e && e.message ? e.message : String(e)));
