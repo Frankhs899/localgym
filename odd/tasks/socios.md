@@ -1,0 +1,71 @@
+# Feature: members — LocalGym issue #5
+
+Feature document for issue #5 (Member management: CRUD and search). Backend + frontend; slice 1 covers domain, CRUD, permissions and audit.
+
+## Specs
+
+- **S1** — "Alta, edición, baja (lógica) y búsqueda de socios (miembros) desde el panel del staff, con datos de contacto, documento de identidad, fecha de nacimiento, contacto de emergencia y foto opcional. UI responsive (PC, tablets y teléfonos)." (issue #5, Description)
+- **S2** — "Los socios **no son usuarios del sistema**: solo el staff inicia sesión." (issue #5, Description)
+- **S3** — "Modelo de `Socio` con auditoría completa y estado activo/inactivo." (issue #5, Scope)
+- **S4** — "Alta, edición y baja lógica (nunca `DELETE`)." (issue #5, Scope)
+- **S5** — "Búsqueda parcial insensible a acentos, paginada." (issue #5, Scope)
+- **S6** — "Foto opcional (una por socio, reemplazable), guardada como archivo." (issue #5, Scope)
+- **S7** — "Permisos por rol aplicados en el backend." (issue #5, Scope)
+- **S8** — R1: "Tipos de documento del MVP: **CC** (numérico, 5-10 dígitos) y **CE** (alfanumérico, máx 20). RC/TI/PP quedan fuera: no hay menores en el MVP y el PP tiene formato variable según el país emisor. El campo queda como lista extensible."
+- **S9** — R2: "El número de documento es **único por tipo**: un CC 123 no se repite dentro de CC, pero puede existir en CE. Constraint compuesto `(tipo, número)`."
+- **S10** — R3: "El número se **normaliza antes de comparar**: trim, mayúsculas, sin puntos ni espacios." (expanded by owner decision: strip all separators — dots, spaces, hyphens, commas, etc.)
+- **S11** — R4: "Estados: **activo / inactivo**. Sin moras en esta versión."
+- **S12** — R5: "Baja = `inactivo`. **Nunca** `DELETE`."
+- **S13** — R6: "Un socio con membresía vigente **no se puede desactivar** (se activa con #6, ver Dependencias)." (Out of scope for #5; implemented in #6)
+- **S14** — R7: "El **número de documento solo lo edita un admin**, validado en el backend (no alcanza con ocultar el botón)."
+- **S15** — R8: "`recepcion` **sí** puede dar de baja. `profesor` tiene acceso **solo lectura**."
+- **S16** — R9: "Teléfono: **obligatorio y NO único**. Celular colombiano: 10 dígitos que empiezan con 3. Se normaliza (quita espacios, guiones, puntos, paréntesis y prefijo `+57`/`0057`) antes de validar. Si ya existe otro socio con ese teléfono, se **avisa sin bloquear** (puede ser un familiar)."
+- **S17** — R10: "Email: **opcional**, **único sin distinguir mayúsculas** y solo entre valores no vacíos."
+- **S18** — R11: "Fecha de nacimiento **obligatoria**; el alta solo admite **mayores de 18 años**." (exact calculation: today - 18 years)
+- **S19** — R12: "Contacto de emergencia **obligatorio**: nombres, apellidos, teléfono y parentesco."
+- **S20** — R13: "Búsqueda: parcial, por nombre/apellidos o documento, **insensible a acentos y mayúsculas** (\"Perez\" encuentra \"Pérez\"), **15 resultados por página**, y **query vacía devuelve cero resultados** (no todo)."
+- **S21** — R14: "Foto **opcional**, una por socio, reemplazable (sin historial). Se guarda como archivo en `LOCALGYM_DATA_DIR/media/socios/<uuid>.<ext>` — nunca dentro del repo. Límites: máx 5 MB al subir; se reescala a 800 px del lado largo, JPEG calidad 80. Formatos: jpg, png, webp (HEIC se rechaza con mensaje claro). Se **borran los metadatos EXIF** (sin ubicación GPS), aplicando la rotación de orientación **antes** de borrarlos. Al reemplazar, el archivo anterior se borra después de guardar el nuevo. Se sirve solo a sesiones autenticadas."
+- **S22** — R15: "Auditoría en el modelo: `created_by`, `created_at`, `updated_by`, `updated_at`. `created_by` es nullable (registros creados por el sistema, seeds o migraciones de datos)."
+- **S23** — AC7 (rewritten, hybrid): "Edición de documento solo admin: una llamada directa a la API con rol `recepcion` que intente cambiar el número de documento devuelve **403 como error de campo** y no modifica nada."
+- **S24** — AC10 (rewritten, hybrid): "Permisos: `profesor` recibe **404** al crear, editar, dar de baja o subir foto, indistinguible de un recurso inexistente. `recepcion` y `admin` pueden las tres primeras. Un `recepcion` que intente editar el documento recibe 403 (AC7)."
+- **S25** — "Un único punto de desactivación: la baja pasa por un método del modelo (`member.deactivate(actor)`), invocado por la API." (issue #5, Implementation notes)
+- **S26** — "No duplicar el estado: nada de `tiene_membresia`, `vigente` ni banderas equivalentes." (issue #5, Implementation notes)
+- **S27** — "Celda de estado preparada para un badge: el estado del listado se renderiza como bloque propio, no como texto concatenado." (issue #5, Implementation notes)
+- **S28** — Model fields in English. Abstract `AuditableModel` with audit fields reusable across all Fase 1 models. Django app named `members`, model `Member`, API endpoint `/api/members/`.
+- **S29** — Accent-insensitive search in SQLite: normalize in Python at query time (sufficient for gym volume).
+- **S30** — Photo without EXIF: process anyway. Rescaling should not exceed 5 MB; if it does, reject with clear error.
+- **S31** — Email case-insensitive unique: validated in serializer (SQLite does not support case-insensitive constraints natively).
+- **S32** — Deactivation point: model method `member.deactivate(actor)`.
+- **S33** — Photo as separate slice (slice 3).
+
+## Tasks
+
+### Slice 1 — Domain + CRUD + permissions + audit
+
+- **T1** — Create abstract `AuditableModel` in `apps/core/models.py` (S28). Route: writer. Commit: pending.
+- **T2** — Create `members` app: structure (models, serializers, views, urls, tests) (S1, S3). Route: writer. Commit: pending.
+- **T3** — `Member` model: inherits AuditableModel. English fields, constraints, `deactivate()` method, document and phone normalization (S8-S22, S25, S28). Route: writer. Commit: pending.
+- **T4** — Create/update serializer: validations R3, R9, R10, R11, R12, R7 (document admin-only) (S10, S14, S16-S19, S23). Route: writer. Commit: pending.
+- **T5** — ViewSet + permissions: RoleRequired, read/write roles, logical deletion via PATCH (S7, S15, S24, S25). Route: writer. Commit: pending.
+- **T6** — URLs: register in `config/urls.py` (S1). Route: writer. Commit: pending.
+- **T7** — Tests: AC1-AC8, AC10, AC12 (permissions, normalization, audit) (S23, S24). Route: writer. Commit: pending.
+- **T8** — Migration: `makemigrations` + `migrate` (S3). Route: writer. Commit: pending.
+
+### Slice 2 — Search + pagination
+
+- **T9** — Normalized search + pagination 15/page, empty query = 0 results (S20, S29). Route: writer. Commit: pending.
+
+### Slice 3 — Photo
+
+- **T10** — Photo: Pillow, MEDIA_ROOT, authenticated endpoint, resize 800px JPEG 80, EXIF strip + rotation, HEIC reject, 5MB limit (S21, S30). Route: writer. Commit: pending.
+
+### Slice 4 — Frontend
+
+- **T11** — Frontend: screens against #44 artboards (alta, detalle, baja, listado) (S1, S4, S27). Route: writer. Commit: pending (chained PRs if exceeds 400 lines).
+
+## Log
+
+- **L1** (owner, 2026-11-28) — "Consolidación del alcance (2026-11-28). Verificación de requisitos contra el código, sin implementación. Resultado: tres correcciones y una dependencia nueva." (comment on issue #5)
+- **L2** (owner, 2026-11-29) — "arranquemos la iteración de la #5" — start of code-free iteration.
+- **L3** (owner, 2026-11-29) — Iteration decisions: normalization strips all separators; exact age (today - 18 years); search in Python; photo without EXIF processed anyway; document admin-only (disabled in frontend, validated in backend); abstract AuditableModel; photo as separate slice; fields in English; app named `members`.
+- **L4** (decision, 2026-11-29) — Slice plan confirmed: 4 sequential slices, each on its own branch, ~400 lines, native review per slice.
