@@ -28,7 +28,7 @@ Feature document for issue #44 (alta, detalle y baja de socios: design). Route: 
 - **T3** — Artboard: alta de socio, including the R9 duplicate-phone advisory that is not a field error. Route: writer. Commit: `3a73bdc` + corrección `bc8b0d5`.
 - **T4** — Artboard: detalle y edición de socio, including the R7 read-only document variant for `recepcion`. Route: writer. Commit: pending.
 - **T5** — Artboard: modal de baja — `--scrim` backdrop, `inert` on the background content, Escape closes, focus returns to the trigger, copy says "dar de baja". Route: writer. Commit: pending.
-- **T6** — Executable probes for what is ratified but unproven: listing row height, estado cell as its own block, mobile card layout, empty state, and the modal's `inert`/Escape/focus behaviour. Route: writer. Commit: pending.
+- **T6** — Executable probes for what is ratified but unproven: listing row height, estado cell as its own block, mobile card layout, empty state, the modal's `inert`/Escape/focus behaviour, and that the board's four `@font-face` files resolve (a missing one falls back silently to the system font). Route: writer. Commit: pending.
 
 ## Log
 
