@@ -680,22 +680,12 @@
     var b=e.target.closest('[data-go]'); if(!b||b.disabled) return;
     st.page=parseInt(b.dataset.go,10); render();
   });
-  /* mobile menu: el toggle, aria-expanded, Escape (con foco de vuelta al botón) y el
-     cierre por scrim viven en shell.js, cargado antes de este script. Lo que queda
-     aquí es lo que este board agrega sobre el shell compartido: enfocar el primer
-     enlace del nav cuando el toggle compartido lo abre (shell.js registró su
-     listener antes, así que el estado ya está abierto) y cerrar por click fuera del
-     sidebar y del botón, a través del propio control para que shell.js mantenga
-     aria-expanded sincronizado (la misma ruta que usa el modal del board 07). */
-  var mb=$('#menu-btn');
-  mb.addEventListener('click',function(){
-    if(document.body.classList.contains('nav-open')){ var a=$('#navlist a'); if(a) a.focus(); }
-  });
-  document.addEventListener('click',function(e){
-    if(document.body.classList.contains('nav-open') && !e.target.closest('#sidebar') && !e.target.closest('#menu-btn')){
-      document.getElementById('menu-btn').click();
-    }
-  });
+  /* mobile menu: todo el comportamiento del nav vive en shell.js, cargado antes de
+     este script — toggle, aria-expanded, Escape (con foco de vuelta al botón),
+     cierre por scrim y, en los boards que declaran #navlist como éste, los extras
+     que antes se duplicaban aquí: foco al primer enlace al abrir y cierre por
+     click fuera del sidebar y del botón, siempre a través del propio control para
+     que shell.js mantenga aria-expanded sincronizado. */
 
   render();
 })();
