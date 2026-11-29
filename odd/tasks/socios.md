@@ -42,14 +42,14 @@ Feature document for issue #5 (Member management: CRUD and search). Backend + fr
 
 ### Slice 1 — Domain + CRUD + permissions + audit
 
-- **T1** — Create abstract `AuditableModel` in `apps/core/models.py` (S28). Route: writer. Commit: pending.
-- **T2** — Create `members` app: structure (models, serializers, views, urls, tests) (S1, S3). Route: writer. Commit: pending.
-- **T3** — `Member` model: inherits AuditableModel. English fields, constraints, `deactivate()` method, document and phone normalization (S8-S22, S25, S28). Route: writer. Commit: pending.
-- **T4** — Create/update serializer: validations R3, R9, R10, R11, R12, R7 (document admin-only) (S10, S14, S16-S19, S23). Route: writer. Commit: pending.
-- **T5** — ViewSet + permissions: RoleRequired, read/write roles, logical deletion via PATCH (S7, S15, S24, S25). Route: writer. Commit: pending.
-- **T6** — URLs: register in `config/urls.py` (S1). Route: writer. Commit: pending.
-- **T7** — Tests: AC1-AC8, AC10, AC12 (permissions, normalization, audit) (S23, S24). Route: writer. Commit: pending.
-- **T8** — Migration: `makemigrations` + `migrate` (S3). Route: writer. Commit: pending.
+- **T1** — Create abstract `AuditableModel` in `apps/core/models.py` (S28). Route: writer. Commit: 82ccd0f.
+- **T2** — Create `members` app: structure (models, serializers, views, urls, tests) (S1, S3). Route: writer. Commit: 82ccd0f.
+- **T3** — `Member` model: inherits AuditableModel. English fields, constraints, `deactivate()` method, document and phone normalization (S8-S22, S25, S28). Route: writer. Commit: 82ccd0f.
+- **T4** — Create/update serializer: validations R3, R9, R10, R11, R12, R7 (document admin-only) (S10, S14, S16-S19, S23). Route: writer. Commit: fe22573.
+- **T5** — ViewSet + permissions: RoleRequired, read/write roles, logical deletion via PATCH (S7, S15, S24, S25). Route: writer. Commit: fe22573.
+- **T6** — URLs: register in `config/urls.py` (S1). Route: writer. Commit: fe22573.
+- **T7** — Tests: AC1-AC8, AC10, AC12 (permissions, normalization, audit) (S23, S24). Route: writer. Commit: fe22573.
+- **T8** — Migration: `makemigrations` + `migrate` (S3). Route: writer. Commit: 82ccd0f.
 
 ### Slice 2 — Search + pagination
 
@@ -69,3 +69,6 @@ Feature document for issue #5 (Member management: CRUD and search). Backend + fr
 - **L2** (owner, 2026-11-29) — "arranquemos la iteración de la #5" — start of code-free iteration.
 - **L3** (owner, 2026-11-29) — Iteration decisions: normalization strips all separators; exact age (today - 18 years); search in Python; photo without EXIF processed anyway; document admin-only (disabled in frontend, validated in backend); abstract AuditableModel; photo as separate slice; fields in English; app named `members`.
 - **L4** (decision, 2026-11-29) — Slice plan confirmed: 4 sequential slices, each on its own branch, ~400 lines, native review per slice.
+- **L5** (decision, 2026-11-29) — Slice 1 delivered on `feat/5-socios-domain` in two work-unit commits (`82ccd0f` domain, `fe22573` HTTP layer). Evidence: `manage.py test` 89 tests OK (66 pre-existing + 23 new), `ruff check .` clean, `makemigrations --check --dry-run` reports no changes. The project deliberately excludes `ruff format` (per `odd/tasks/ruff-backend.md` S7), so the formatter is not a check here.
+- **L6** (decision pending owner confirmation, 2026-11-29) — S16's duplicate-phone warning needed a public shape the specs did not fix; the delivery chose `{"warnings": {"phone": ["Another member already uses this phone number."]}}` in the create/update response body, non-blocking. It is the API contract the frontend will consume and stays open to change until confirmed.
+- **L7** (decision, 2026-11-29) — S18's 29-February edge: a birth date of 29 February is treated as reaching 18 on 28 February (clamped), pinned by a test. Deferred on purpose and unchanged: T9 search/pagination, T10 photo, S13 active-membership deactivation block (owned by #6), T11 frontend.
