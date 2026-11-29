@@ -58,8 +58,8 @@
  *               literal "&lt;" in page text arrives as "&amp;lt;" and decodes back to
  *               "&lt;" - NOT to "<" (R3-003: that corruption belongs to decoding
  *               &amp; first; pinned so the order can never be "reordered" silently).
- *  litter      - the tracked design dir holds no ._checks07-* stamp litter after a
- *               run (swept on sight, names reported; see sweepLitter).
+ *  litter      - the tracked design dir holds no ._checks07-* copy this probe wrote
+ *               after a run (swept on sight, names reported; see sweepLitter).
  *
  * #44 T6-b additions (board 02, the ratified listing — measures, never declared CSS):
  *  listing rows  - the desktop table renders its 15-row stated page with the row height
@@ -84,6 +84,35 @@
  *               mutated OS-temp copy of board 02 instead of the tracked file. It exists
  *               for the RED proofs: a sabotage of each pinned behaviour must be caught
  *               with the right failure. Absent, the tracked board is judged.
+ *
+ * probe-debt T1 additions (review-5af9462378688970, items 1-4-5 plus the touch target):
+ *  row height   - S1: the stated row height and its tolerance are READ from
+ *               design/system.md (the single prose authority that fixes the number as
+ *               the contract); the probe keeps no local copy of the literal. A missing
+ *               statement fails the check loudly instead of silently pinning a stale
+ *               number. The check is non-vacuous: it still dies when a mutated copy of
+ *               the board changes the real row geometry (CHECKS_LISTING_BOARD).
+ *  card height  - S1: no longer pinned at all (system.md keeps the 287.63px as a
+ *               measured observation of board 02, never as a ratified minimum): the
+ *               card must equal its own stacked content — every cell plus the card's
+ *               declared padding and borders — so anything inflating it outside that
+ *               stack turns the diff red.
+ *  chip offset  - S2: computed from UNROUNDED geometry in the page and rounded ONCE at
+ *               the assertion; no tolerance rides on three separately-rounded numbers.
+ *  chip floor   - S5: the fallback no longer hardcodes 8px; it rebuilds the declared
+ *               composition from measured token probes (2*--space-tight, --fs-meta*1.45).
+ *  touch target - S7: new check; at <=700px every row-action .btn-sm paints at least
+ *               the system.md-stated 44px on its shorter side, worst case over all
+ *               rows, and dies under its own sabotage.
+ *  litter sweep - S3: sweepLitter deletes a ._checks07-* copy only when the copy
+ *               carries the stamp runChrome writes AND the stamp's hash matches the
+ *               bytes it signs (recomputed over the bytes in front of the stamp); a
+ *               foreign or forged file of that name stays untouched, and owned crash
+ *               litter is still swept promptly (no age gate).
+ *  shared injects - S4: nump()/norm()/type() and the pre/checksout plumbing live ONCE
+ *               in LISTING_HELPER_SRC, spliced into both listing injects; tok() stays
+ *               (the empty-state inject really uses it), nump() is gone (S5 removed the
+ *               last declaration parser).
  */
 
 import {
@@ -146,9 +175,15 @@ function runChrome(pagePath, inject, width) {
     const src = toAbs(readFileSync(pagePath, "utf8"));
     const at = src.toLowerCase().lastIndexOf("</body>");
     if (at < 0) return fatalPayload("no </body> in " + pagePath);
-    const stamp = "\n<!-- 07-checks-copy v1 sha256=" + hash(src.slice(0, at)) + " -->\n";
+    /* T1 correction (S3): the stamp sits IMMEDIATELY after the bytes it signs — the
+       board head, before the injected script — with no leading newline of its own,
+       so sweepLitter can validate ownership by recomputing the hash over the bytes
+       in front of the marker. With the stamp after the inject, the signed bytes are
+       not the bytes before it, and a grammar-only match would delete a foreign file
+       that forged the marker. */
+    const stamp = "<!-- 07-checks-copy v1 sha256=" + hash(src.slice(0, at)) + " -->\n";
     const tmp = join(work, "stamped-" + randomBytes(6).toString("hex") + ".html");
-    writeFileSync(tmp, src.slice(0, at) + inject + stamp + src.slice(at), "utf8");
+    writeFileSync(tmp, src.slice(0, at) + stamp + inject + src.slice(at), "utf8");
     try {
       const dom = execFileSync(chrome, [
         "--headless=new", "--disable-gpu", "--no-sandbox",
@@ -329,15 +364,14 @@ const MODAL_INJECT = `<script>
 })();
 </script>`;
 
-// Injected for board 02 in the rows scenario (T6-b). SCEN is spliced before injection:
-// "rows" types a real search into #q first — the listing renders ZERO rows on an empty
-// query by rule — while the empty scenario is a separate inject below. Geometry waits
-// for fonts.ready + 300ms (the scheme that publishes system.md's stated numbers), and
-// the card measurements ride the same run at <=700px, observed through matchMedia,
-// never a width assumption.
-const LISTING_INJECT = `<script>
-(function(){
-  var SCEN='@@SCEN@@';
+// T1 (S4): one shared helper source for the listing injects. LISTING_INJECT and
+// LISTING_EMPTY_INJECT no longer carry private copies of nump()/norm()/type() or of
+// the pre/checksout plumbing: this block is spliced into both. tok() survives because
+// the empty-state inject actually probes its tokens with it; nump() is gone because
+// neither inject parses custom-property declarations any more (S5 moved the floor to
+// real token probes). measH() measures a token composition through a real element —
+// the engine applies the same tokens the chip uses (see the floor comment below).
+const LISTING_HELPER_SRC = `
   var res=[];
   var out=document.createElement('pre');
   out.id='checksout';
@@ -345,8 +379,15 @@ const LISTING_INJECT = `<script>
   function push(k,v){res.push([k,String(v)]);flush();}
   window.addEventListener('error',function(ev){push('pageerror',String(ev.message));});
   function rr(n){return Math.round(n*100)/100;}
-  function nump(v){var n=parseFloat(v);return isNaN(n)?0:n;}
   function box(el){var r=el.getBoundingClientRect();return {h:rr(r.height),w:rr(r.width),left:rr(r.left)};}
+  function measH(css){
+    var s=document.createElement('span');
+    s.style.cssText='position:absolute;visibility:hidden;height:'+css;
+    document.body.appendChild(s);
+    var h=s.getBoundingClientRect().height;
+    s.parentNode.removeChild(s);
+    return Math.max(h,0);
+  }
   function tok(name){
     var s=document.createElement('span');
     s.style.color='var(--'+name+')';
@@ -362,7 +403,18 @@ const LISTING_INJECT = `<script>
     var inp=document.getElementById('q');
     inp.value=v;
     inp.dispatchEvent(new Event('input',{bubbles:true}));
-  }
+  }`;
+
+// Injected for board 02 in the rows scenario (T6-b, T1). SCEN is spliced before injection:
+// "rows" types a real search into #q first — the listing renders ZERO rows on an empty
+// query by rule — while the empty scenario is a separate inject below. Geometry waits
+// for fonts.ready + 300ms (the scheme that publishes system.md's stated numbers), and
+// the card measurements ride the same run at <=700px, observed through matchMedia,
+// never a width assumption.
+const LISTING_INJECT = `<script>
+(function(){
+${LISTING_HELPER_SRC}
+  var SCEN='@@SCEN@@';
   function measure(){
     try{
       var rows=document.querySelectorAll('#rows tr');
@@ -382,25 +434,31 @@ const LISTING_INJECT = `<script>
       var cb=box(chip);
       push('chip.h',cb.h);
       push('chip.w',cb.w);
-      var rootcs=getComputedStyle(document.documentElement);
-      var rootPr=(function(n){return String(rootcs.getPropertyValue(n));});
-      var meta=nump(rootPr('--fs-meta'))||12;
-      /* The floor uses a COMPUTED element, never parsed declarations: a custom
-         property's getPropertyValue is the raw source (calc() unresolved, vars
-         unresolved), so parsing it reads two zeros into the floor (observed:
-         --space-tight parsed to 0 and the floor fell to 19.4px while the real chip
-         painted 27.39px). The probe element makes the engine apply the same tokens
-         the chip uses, so the floor is the number a real chip cannot sit below. */
+      /* S5: the floor is the engine-resolved composition of the SAME tokens the chip
+         uses — 2*--space-tight + 2*1px + --fs-meta*1.45 — measured through a real
+         element, never parsed declarations: a custom property's getPropertyValue is
+         the raw source (calc() unresolved, vars unresolved), so parsing it reads two
+         zeros into the floor (observed: --space-tight parsed to 0 dropped the floor
+         to 19.4px while the real chip painted 27.39px). The fallback no longer
+         hardcodes 8px: it rebuilds the same composition from the measured 2*
+         --space-tight and the measured --fs-meta*1.45 line, so a retuned token moves
+         both paths together and the floor stays the number a real chip cannot sit
+         below. */
       var floorProbe=document.createElement('span');
       floorProbe.style.cssText='position:absolute;visibility:hidden;height:calc(2*var(--space-tight) + 2*1px + var(--fs-meta)*1.45)';
       floorProbe.textContent='x';
       document.body.appendChild(floorProbe);
-      push('tokens.minChipH',rr(Math.max(floorProbe.getBoundingClientRect().height, meta*1.45+2+8)));
+      var tight2=measH('calc(2*var(--space-tight))');
+      var metaL=measH('calc(var(--fs-meta)*1.45)');
+      push('tokens.tight2',rr(tight2));
+      push('tokens.metaL',rr(metaL));
+      push('tokens.minChipH',rr(Math.max(floorProbe.getBoundingClientRect().height, metaL+2+tight2)));
       floorProbe.parentNode.removeChild(floorProbe);
       if(window.matchMedia('(max-width:700px)').matches){
         var thead=document.querySelector('thead');
         var table=document.querySelector('table');
-        var cardcs=getComputedStyle(rows[0]);
+        var card=rows[0];
+        var cardcs=getComputedStyle(card);
         push('ml.head',thead?getComputedStyle(thead).display:'absent');
         push('ml.table',table?getComputedStyle(table).display:'absent');
         push('ml.tbody',table&&table.tBodies[0]?getComputedStyle(table.tBodies[0]).display:'absent');
@@ -409,11 +467,41 @@ const LISTING_INJECT = `<script>
         push('ml.bw',cardcs.borderTopWidth+' '+cardcs.borderTopStyle);
         push('ml.margin',cardcs.marginBottom);
         push('ml.td',getComputedStyle(td).display);
-        push('ml.td.left',box(td).left);
         push('ml.td.w',box(td).w);
-        push('ml.td.pad',getComputedStyle(td).paddingLeft);
-        push('ml.chip.left',cb.left);
         push('ml.chip.w',cb.w);
+        /* S2: the flush-left offset is computed from UNROUNDED geometry in the page
+           and travels as raw text; the check rounds it ONCE at the assertion, so no
+           stack of separately-rounded measurements can accumulate error. */
+        var tdRect=td.getBoundingClientRect();
+        var chipRect=chip.getBoundingClientRect();
+        var padL=parseFloat(getComputedStyle(td).paddingLeft)||0;
+        push('ml.chip.offset',String(chipRect.left - tdRect.left - padL));
+        /* S1: the card must be exactly its stacked content — every cell of the card
+           plus the card's own declared padding and borders — so anything inflating
+           the card outside that stack (a forced height, an extra spacer) shows as a
+           diff while the cells stay put. */
+        var stack=0;
+        for(var ci=0;ci<card.children.length;ci++){
+          var cell=card.children[ci];
+          var cellcs=getComputedStyle(cell);
+          stack+=cell.getBoundingClientRect().height
+                +(parseFloat(cellcs.marginTop)||0)+(parseFloat(cellcs.marginBottom)||0);
+        }
+        stack+=(parseFloat(cardcs.paddingTop)||0)+(parseFloat(cardcs.paddingBottom)||0)
+              +(parseFloat(cardcs.borderTopWidth)||0)+(parseFloat(cardcs.borderBottomWidth)||0);
+        push('ml.stack',rr(stack));
+        /* S7: the row actions are the touch controls the doc ratifies (44px); the
+           check reads the number from system.md and judges the WORST shorter side
+           over every row-action .btn-sm, so one small control dies with its set. */
+        var acts=document.querySelectorAll('#rows td[data-label="Acciones"] .btn-sm');
+        var worst=Infinity;
+        for(var bi=0;bi<acts.length;bi++){
+          var br=acts[bi].getBoundingClientRect();
+          if(br.width<worst)worst=br.width;
+          if(br.height<worst)worst=br.height;
+        }
+        push('touch.count',acts.length);
+        push('touch.min',acts.length?rr(worst):'none');
       }
     }catch(e){push('fatal',String(e.message));}
     flush();
@@ -438,35 +526,13 @@ const LISTING_INJECT = `<script>
 
 // Injected for the empty states (T6-b): the untouched first paint (empty query), then a
 // real typed term, then the state's own escape — the clear button must bring the empty
-// state back. Colors travel through the tok() probe so the pins compare paint against
-// the board's own :root, never a palette snapshot.
+// state back. The helper plumbing (flush/push/pageerror/rr/box/measH/tok/norm/type) is
+// the ONE shared LISTING_HELPER_SRC spliced in (S4). Colors travel through the tok()
+// probe so the pins compare paint against the board's own :root, never a palette
+// snapshot.
 const LISTING_EMPTY_INJECT = `<script>
 (function(){
-  var res=[];
-  var out=document.createElement('pre');
-  out.id='checksout';
-  function flush(){out.textContent=JSON.stringify(res);}
-  function push(k,v){res.push([k,String(v)]);flush();}
-  window.addEventListener('error',function(ev){push('pageerror',String(ev.message));});
-  function rr(n){return Math.round(n*100)/100;}
-  function nump(v){var n=parseFloat(v);return isNaN(n)?0:n;}
-  function box(el){var r=el.getBoundingClientRect();return {h:rr(r.height),w:rr(r.width),left:rr(r.left)};}
-  function tok(name){
-    var s=document.createElement('span');
-    s.style.color='var(--'+name+')';
-    s.style.position='absolute';
-    s.style.visibility='hidden';
-    document.body.appendChild(s);
-    var c=getComputedStyle(s).color;
-    s.parentNode.removeChild(s);
-    return c;
-  }
-  function norm(s){return String(s||'').replace(/\\s+/g,' ').trim();}
-  function type(v){
-    var inp=document.getElementById('q');
-    inp.value=v;
-    inp.dispatchEvent(new Event('input',{bubbles:true}));
-  }
+${LISTING_HELPER_SRC}
   function measure(){
     try{
       var eSt=document.getElementById('st-empty');
@@ -805,22 +871,44 @@ function listingUnderTest() {
   return o && existsSync(o) ? o : LISTING_BOARD;
 }
 
+// S1: the numbers this pass pins live ONCE, in design/system.md. The stated row
+// height (and its tolerance) and the touch floor are read from the doc — the single
+// prose authority — so a doc retune moves the probe with it and no second copy of the
+// number survives in this file. A missing statement fails the check loudly instead of
+// silently keeping a last-known literal.
+function readSystemContracts() {
+  let md = null;
+  try { md = readFileSync(SYSTEM_MD, "utf8"); } catch {}
+  // The sentence wraps across lines in the doc ("alto / de fila ... lo pina / con ±1px"),
+  // so both segments may span newlines; they run to the matching ")" of the parenthetical.
+  const row = md && md.match(/alto\s+de\s+fila\s+`(\d+(?:\.\d+)?)px`\s+a\s+1440[^)]*±(\d+(?:\.\d+)?)px/);
+  const touch = md && md.match(/solo sube a (\d+(?:\.\d+)?)px las acciones de la tarjeta móvil/);
+  return {
+    rowH: row ? parseFloat(row[1]) : null,
+    rowTol: row ? parseFloat(row[2]) : null,
+    touchMin: touch ? parseFloat(touch[1]) : null,
+  };
+}
+
 function checkListing() {
   const board = listingUnderTest();
   const wt = board === LISTING_BOARD ? "02" : "SABOTAGE copy";
   if (board !== LISTING_BOARD) {
     console.log("NOTE  listing checks run against a mutated copy (CHECKS_LISTING_BOARD): " + board);
   }
+  const contract = readSystemContracts();
   const desk = kv(runChrome(board, LISTING_INJECT.replace("@@SCEN@@", "rows"), 1440));
   const mob = kv(runChrome(board, LISTING_INJECT.replace("@@SCEN@@", "rows"), 640));
   const empty = kv(runChrome(board, LISTING_EMPTY_INJECT, 1440));
 
-  // Stated row height (design/system.md, Densidad: fila de tabla = 52.8px @1440).
-  // Tolerance 1px: the row rides on wrapped text metrics, and the doc's own number came
-  // from the same probe scheme on the same board.
-  check("listing " + wt + " @1440: rows render on a real input and sit at the stated 52.8px row height (row0/row1 measured " + desk["row0.h"] + "/" + desk["row1.h"] + ")",
-    desk["rows"] === "15" && !desk[FATAL_KEY] && approx(desk["row0.h"], 52.8, 1) && approx(desk["row1.h"], 52.8, 1),
-    "rows=" + desk["rows"] + (desk[FATAL_KEY] ? " fatal=" + desk[FATAL_KEY] : ""));
+  // Stated row height: system.md states the number the probe re-measures ("alto de
+  // fila 52.8px a 1440 ... ±1px"); the check reads it from there, never from a local
+  // literal. The tolerance is the doc's own ±1px.
+  const rowName = contract.rowH !== null ? contract.rowH + "px ±" + contract.rowTol + "px (system.md)" : "stated";
+  check("listing " + wt + " @1440: rows render on a real input and sit at the stated " + rowName + " row height (row0/row1 measured " + desk["row0.h"] + "/" + desk["row1.h"] + ")",
+    contract.rowH !== null && contract.rowTol !== null && desk["rows"] === "15" && !desk[FATAL_KEY]
+      && approx(desk["row0.h"], contract.rowH, contract.rowTol) && approx(desk["row1.h"], contract.rowH, contract.rowTol),
+    "rows=" + desk["rows"] + " rowContract=" + JSON.stringify(contract.rowH) + (desk[FATAL_KEY] ? " fatal=" + desk[FATAL_KEY] : ""));
 
   // S5: the estado cell holds its own chip block — one element, no loose text beside it,
   // icon inside it, and a real box on the token floor so a collapse to a text run dies.
@@ -839,19 +927,36 @@ function checkListing() {
       && mob["ml.tr"] === "block" && mob["ml.td"] === "block",
     "view.mobile=" + mob["view.mobile"] + (mob[FATAL_KEY] ? " fatal=" + mob[FATAL_KEY] : ""));
 
-  // The card itself: skeleton + the stated card row height (design/system.md, Densidad:
-  // fila-tarjeta movil @640). Tolerance covers cross-font-text metric drift only.
-  check("mobile card " + wt + " @640 carries the card skeleton (10px radius, 1px solid border, 12px below) at the stated 287.63px row height (card0 measured " + mob["row0.h"] + ")",
-    !mob[FATAL_KEY] && approx(mob["ml.radius"], 10, 0.5) && /^1px solid/.test(mob["ml.bw"] || "")
-      && approx(mob["ml.margin"], 12, 0.5) && approx(mob["row0.h"], 287.63, 1.5),
-    "radius=" + mob["ml.radius"] + " border=" + mob["ml.bw"] + " margin=" + mob["ml.margin"] + " card0.h=" + mob["row0.h"] + (mob[FATAL_KEY] ? " fatal=" + mob[FATAL_KEY] : ""));
+  // The card itself: skeleton + a DERIVED height (S1). system.md keeps 287.63px @640
+  // as a measured observation of board 02's content ("no es un mínimo ratificado"),
+  // so the probe pins the relation instead of the number: the card must equal its
+  // own stacked content — every cell plus the card's declared padding and borders.
+  // Anything inflating the card outside that stack turns the diff red.
+  const stacked = num(mob["ml.stack"]);
+  const cardDiff = Number.isFinite(stacked) ? (num(mob["row0.h"]) - stacked) : NaN;
+  check("mobile card " + wt + " @640 carries the card skeleton (10px radius, 1px solid border, 12px below) and its height is exactly its stacked content (card0 " + mob["row0.h"] + "px vs stacked " + mob["ml.stack"] + "px, diff " + (Number.isFinite(cardDiff) ? cardDiff.toFixed(2) : "n/a") + "px)",
+    !mob[FATAL_KEY] && Number.isFinite(stacked) && Math.abs(cardDiff) <= 0.5
+      && approx(mob["ml.radius"], 10, 0.5) && /^1px solid/.test(mob["ml.bw"] || "")
+      && approx(mob["ml.margin"], 12, 0.5),
+    "radius=" + mob["ml.radius"] + " border=" + mob["ml.bw"] + " margin=" + mob["ml.margin"] + " card0.h=" + mob["row0.h"] + " stack=" + mob["ml.stack"] + (mob[FATAL_KEY] ? " fatal=" + mob[FATAL_KEY] : ""));
 
   // The painted estado composition in the card: label stacked ABOVE, chip flush left at
   // its natural width — what the board paints; prose must say the same (see system.md).
-  const chipOffset = num(mob["ml.chip.left"]) - num(mob["ml.td.left"]) - num(mob["ml.td.pad"]);
-  check("mobile estado " + wt + " @640 sits " + (Number.isFinite(chipOffset) ? chipOffset.toFixed(2) : chipOffset) + "px past the cell's left padding, natural width (chip " + mob["ml.chip.w"] + " of cell " + mob["ml.td.w"] + ")",
+  // S2: the offset arrives UNROUNDED from the page and is rounded ONCE here, at the
+  // assertion — three separately-rounded measurements can no longer accumulate error.
+  const offsetRaw = num(mob["ml.chip.offset"]);
+  const chipOffset = offsetRaw === null ? NaN : Math.round(offsetRaw * 100) / 100;
+  check("mobile estado " + wt + " @640 sits flush-left inside its cell: offset " + (Number.isFinite(chipOffset) ? chipOffset.toFixed(2) : chipOffset) + "px from the cell's left padding, natural width (chip " + mob["ml.chip.w"] + " of cell " + mob["ml.td.w"] + ")",
     !mob[FATAL_KEY] && Math.abs(chipOffset) <= 1.5 && num(mob["ml.chip.w"]) > 0 && num(mob["ml.chip.w"]) < num(mob["ml.td.w"]),
-    "td.left=" + mob["ml.td.left"] + " pad=" + mob["ml.td.pad"] + " chip.left=" + mob["ml.chip.left"]);
+    "offset=" + mob["ml.chip.offset"] + " chip.w=" + mob["ml.chip.w"] + " cell.w=" + mob["ml.td.w"] + (mob[FATAL_KEY] ? " fatal=" + mob[FATAL_KEY] : ""));
+
+  // S7: the 44px touch target of the row actions is proven, not only painted: at the
+  // mobile viewport every row-action .btn-sm must measure at least the doc-stated
+  // number on its shorter side, judged on the WORST button of the whole results set.
+  check("touch target " + wt + " @640: every row-action .btn-sm in the mobile cards paints at least " + (contract.touchMin !== null ? contract.touchMin : "stated") + "px on its shorter side (worst " + mob["touch.min"] + "px over " + mob["touch.count"] + " buttons)",
+    contract.touchMin !== null && !mob[FATAL_KEY] && num(mob["touch.count"]) >= 10
+      && num(mob["touch.min"]) >= contract.touchMin - 0.15,
+    "count=" + mob["touch.count"] + " worst=" + mob["touch.min"] + " target=" + JSON.stringify(contract.touchMin) + (mob[FATAL_KEY] ? " fatal=" + mob[FATAL_KEY] : ""));
 
   // Empty state: reachable on first paint (no input at all) and actually painted,
   // against the board's own :root tokens (R3-4 lesson).
@@ -885,35 +990,66 @@ function checkListing() {
     [desk["pageerror"], mob["pageerror"], empty["pageerror"]].filter(Boolean).join("; ") || "ok");
 }
 
-// Startup sweep. The current scheme NEVER writes into the tracked directory: the
-// stamped copies live in this process's own OS-temp dir (mkdtempSync above) under a
-// per-run random name, so a concurrent run of this tool cannot own a ._checks07-*
-// file here and a sweep with no age gate can never unlink something it needs.
-// Anything matching the legacy stamp pattern in this directory is therefore litter
-// from a dead OLD-scheme run (e.g. a hard kill), whatever its age: R3-002 of the T5
-// review removed the one-hour gate that swept it silently late (or never, on a
-// crashed box), and the sweep now reports exactly which files it removed.
+// Startup sweep, S3 (R3-002): the current scheme NEVER writes into the tracked
+// directory — stamped copies live in this process's own OS-temp dir (mkdtempSync
+// above) under a per-run random name, removed on exit and on signal. A ._checks07-*
+// name in the tracked dir is therefore either litter from a dead OLD-scheme run (a
+// hard kill; the one-hour age gate R3-002 removed swept it silently late or never) or
+// a foreign file. Ownership is proven by the stamp's HASH against the bytes it signs,
+// never by the name or the marker grammar alone: this probe deletes a copy only when
+// ownsStampedCopy reproduces the stamp's sha256 over the bytes in front of it, and
+// anything else of that name (a foreign file, or one that merely forged the marker
+// text — the grammar-only rule deleted such a file, the exact failure S3 exists to
+// prevent) stays UNTOUCHED and is reported. Own crash litter is still swept promptly: on sight, at startup, no age
+// gate, and the sweep reports exactly which files it removed.
+const LITTER_STAMP = /<!-- 07-checks-copy v1 sha256=([0-9a-f]{64}) -->/;
+// Ownership proof beyond the marker (T1 correction): runChrome signs the bytes it
+// stamps — the copy is board-head + stamp + injected script + tail, with the stamp
+// sitting immediately after the head it hashes — so a copy is ours only when
+// recomputing hash() over the bytes IN FRONT of the stamp reproduces the 64 hex chars
+// inside it. A marker whose hash does not match its own body is a forgery (or a stale
+// or foreign mix): keep it, report it, delete nothing. This ONE helper classifies for
+// BOTH sweepLitter and checkLitter so the two can never drift apart.
+function ownsStampedCopy(text) {
+  const m = String(text).match(LITTER_STAMP);
+  if (!m) return false;
+  return hash(text.slice(0, m.index)) === m[1];
+}
 function sweepLitter() {
-  const removed = [];
+  const swept = [], kept = [];
   try {
     for (const f of readdirSync(dir)) {
-      if (/^._checks07-/.test(f)) {
-        try { unlinkSync(join(dir, f)); removed.push(f); } catch {}
-      }
+      if (!/^._checks07-/.test(f)) continue;
+      const p = join(dir, f);
+      let owned = false;
+      try { owned = ownsStampedCopy(readFileSync(p, "utf8")); } catch {}
+      try {
+        if (owned) { unlinkSync(p); swept.push(f); } else kept.push(f);
+      } catch { kept.push(f); }
     }
   } catch {}
-  return removed;
+  return { swept, kept };
 }
 
-// After the unconditional sweep the tracked directory must hold no stamp litter:
-// a leftover here means one more run will report the directory as clean while it
-// holds a dead run's stamped board copy - the blind window R3-002 closed, pinned as
-// a real check so it can never regress silently again.
-function checkLitter(swept) {
-  let left = [];
-  try { left = readdirSync(dir).filter((f) => /^._checks07-/.test(f)); } catch {}
-  check("tracked design dir holds no ._checks07-* stamp litter (swept this run: " + swept.length + ")",
-    left.length === 0, (left.length ? "still present: " + left.join(", ") : "ok") + (swept.length ? " (swept: " + swept.join(", ") + ")" : ""));
+// After the sweep the tracked directory must hold no copy this probe could have
+// written: a leftover stamped copy means one more run will report the directory as
+// clean while it holds a dead run's board copy - the blind window R3-002 closed,
+// pinned as a real check so it can never regress silently again. A foreign file of
+// the same name pattern is none of this tool's business: it stays and is reported.
+function checkLitter(sweep) {
+  let stillOwned = [], foreign = [];
+  try {
+    for (const f of readdirSync(dir).filter((f) => /^._checks07-/.test(f))) {
+      let owned = false;
+      try { owned = ownsStampedCopy(readFileSync(join(dir, f), "utf8")); } catch {}
+      (owned ? stillOwned : foreign).push(f);
+    }
+  } catch {}
+  check("tracked design dir holds no ._checks07-* copy this probe wrote (swept: " + sweep.swept.length
+    + (foreign.length ? "; foreign left untouched: " + foreign.join(", ") : "") + ")",
+    stillOwned.length === 0,
+    (stillOwned.length ? "owned litter still present: " + stillOwned.join(", ") : "ok")
+      + (sweep.swept.length ? " (swept: " + sweep.swept.join(", ") + ")" : ""));
 }
 
 function main() {
