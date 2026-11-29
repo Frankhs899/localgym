@@ -1,0 +1,99 @@
+"""Upload-side photo processing and replacement for members (S21, S30).
+
+The client's filename and declared content type are never used: Pillow detects
+the real format, applies EXIF orientation, strips metadata, rescales to an
+800px long side and re-encodes as quality-80 JPEG. Only the resulting bytes
+reach storage; the previous file is deleted after the new one is stored.
+"""
+
+import warnings
+from io import BytesIO
+
+from django.core.files.base import ContentFile
+from django.core.files.storage import default_storage
+from django.db import transaction
+from PIL import Image, ImageOps
+
+from apps.members.models import member_photo_path
+
+MAX_UPLOAD_BYTES = 5 * 1024 * 1024
+MAX_OUTPUT_BYTES = 5 * 1024 * 1024
+MAX_IMAGE_PIXELS = 20_000_000
+LONG_SIDE = 800
+JPEG_QUALITY = 80
+ALLOWED_FORMATS = frozenset({'JPEG', 'PNG', 'WEBP'})
+METADATA_INFO_KEYS = ('exif', 'Raw profile type exif', 'xmp', 'XML:com.adobe.xmp')
+
+UPLOAD_TOO_LARGE_MESSAGE = 'Photo must not exceed 5 MB.'
+OUTPUT_TOO_LARGE_MESSAGE = 'Processed photo must not exceed 5 MB.'
+# Pillow cannot decode HEIC. An undecodable upload may be HEIC, a malformed
+# file or something else entirely: the message names HEIC as unsupported
+# without claiming to have identified what the bytes are (S21).
+UNSUPPORTED_FORMAT_MESSAGE = (
+    'Unsupported image format: HEIC is not supported; use JPEG, PNG or WebP.'
+)
+DECOMPRESSION_BOMB_MESSAGE = 'Photo dimensions are too large to process.'
+PHOTO_REQUIRED_MESSAGE = 'This field is required.'
+
+
+class PhotoError(Exception):
+    """A rejected photo: the view turns it into a keyed serializer error."""
+
+
+def process_photo(raw):
+    """Return processed JPEG bytes, or raise PhotoError with a public message."""
+    if len(raw) > MAX_UPLOAD_BYTES:
+        raise PhotoError(UPLOAD_TOO_LARGE_MESSAGE)
+
+    try:
+        with warnings.catch_warnings():
+            warnings.simplefilter('error', Image.DecompressionBombWarning)
+            with Image.open(BytesIO(raw)) as source:
+                detected_format = (source.format or '').upper()
+                if detected_format not in ALLOWED_FORMATS:
+                    raise PhotoError(UNSUPPORTED_FORMAT_MESSAGE)
+                if source.width * source.height > MAX_IMAGE_PIXELS:
+                    raise PhotoError(DECOMPRESSION_BOMB_MESSAGE)
+                # Pillow's copy keeps the EXIF block, so the metadata is
+                # dropped below, after the rotation has been applied.
+                oriented = ImageOps.exif_transpose(source) or source.copy()
+
+        with oriented:
+            for key in METADATA_INFO_KEYS:
+                oriented.info.pop(key, None)
+            # thumbnail() never enlarges an image smaller than the target.
+            oriented.thumbnail((LONG_SIDE, LONG_SIDE), Image.Resampling.LANCZOS)
+            with oriented.convert('RGB') as encoded_image:
+                output = BytesIO()
+                encoded_image.save(output, format='JPEG', quality=JPEG_QUALITY)
+            encoded = output.getvalue()
+    except PhotoError:
+        raise
+    except Exception as exc:
+        # Pillow plugins signal malformed input with many different exception
+        # types; none of them may escape as a 500 (S21).
+        raise PhotoError(UNSUPPORTED_FORMAT_MESSAGE) from exc
+
+    if len(encoded) > MAX_OUTPUT_BYTES:
+        raise PhotoError(OUTPUT_TOO_LARGE_MESSAGE)
+    return encoded
+
+
+def replace_member_photo(member, encoded, actor):
+    """Store the new JPEG first, commit the row, then delete the old file."""
+    previous = member.photo.name
+    stored_name = default_storage.save(
+        member_photo_path(member, 'processed.jpg'), ContentFile(encoded)
+    )
+    try:
+        with transaction.atomic():
+            member.photo = stored_name
+            member.updated_by = actor
+            member.save(update_fields=['photo', 'updated_by', 'updated_at'])
+    except Exception:
+        # A failed database write must not leave an unreferenced file behind.
+        default_storage.delete(stored_name)
+        raise
+    if previous and previous != stored_name:
+        default_storage.delete(previous)
+    return stored_name

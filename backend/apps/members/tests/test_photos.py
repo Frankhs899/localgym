@@ -1,0 +1,386 @@
+"""HTTP tests for the member photo endpoint (issue #5, T10).
+
+Specs: S6, S21, S24, S30. Every upload/download goes through
+/api/members/<pk>/photo/. Pillow is used only to build fixtures and to read
+the stored bytes back: the assertions inspect the file that the endpoint
+actually wrote, never just a status code.
+
+MEDIA_ROOT is overridden with a fresh system-temp directory for every test,
+so no test can write into LOCALGYM_DATA_DIR or the repository.
+"""
+
+import io
+import tempfile
+import uuid
+from datetime import date
+from pathlib import Path
+
+from django.conf import settings
+from django.core.files.uploadedfile import SimpleUploadedFile
+from django.test import override_settings
+from PIL import ExifTags, Image
+
+from apps.members.models import Member
+from apps.members.tests._shared import MEMBERS_URL, NOT_FOUND_BODY, MemberApiTestCase, staff_user
+
+PHOTO_URL = MEMBERS_URL + '{}/photo/'
+MAX_UPLOAD_BYTES = 5 * 1024 * 1024
+HEIC_MESSAGE = 'HEIC is not supported'
+SIZE_MESSAGE = 'Photo must not exceed 5 MB.'
+UNSUPPORTED_MESSAGE = 'Unsupported image format: HEIC is not supported; use JPEG, PNG or WebP.'
+TOO_LARGE_OUTPUT_MESSAGE = 'Processed photo must not exceed 5 MB.'
+
+
+def image_bytes(image_format='PNG', size=(1200, 600), orientation=None, gps=False):
+    """Build a real image in memory; EXIF is written by Pillow itself."""
+    image = Image.new('RGB', size, (180, 30, 90))
+    options = {}
+    if orientation is not None or gps:
+        exif = Image.Exif()
+        if orientation is not None:
+            exif[ExifTags.Base.Orientation] = orientation
+        if gps:
+            exif.get_ifd(ExifTags.IFD.GPSInfo)[1] = 'N'
+        options['exif'] = exif
+    output = io.BytesIO()
+    image.save(output, format=image_format, **options)
+    return output.getvalue()
+
+
+def stored_image(member):
+    """Open the file the endpoint stored and expose its bytes and facts."""
+    member.refresh_from_db()
+    path = Path(settings.MEDIA_ROOT) / member.photo.name
+    assert path.is_file(), f'no stored photo at {path}'
+    data = path.read_bytes()
+    with Image.open(io.BytesIO(data)) as image:
+        facts = {
+            'format': image.format,
+            'size': image.size,
+            'exif': dict(image.getexif()),
+        }
+        if 34853 in image.getexif():
+            facts['gps'] = dict(image.getexif().get_ifd(ExifTags.IFD.GPSInfo))
+    return path, data, facts
+
+
+class PhotoApiTestCase(MemberApiTestCase):
+    """Per-test temp media root; cleanup runs after the settings override."""
+
+    def setUp(self):
+        super().setUp()
+        self.media_temp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.media_temp.cleanup)
+        media_override = override_settings(MEDIA_ROOT=self.media_temp.name)
+        media_override.enable()
+        self.addCleanup(media_override.disable)
+
+    def upload(self, data, *, name='client-photo.PNG', content_type='image/png',
+               actor=None, member_id=None):
+        self.login(self.admin if actor is None else actor)
+        target = self.member.pk if member_id is None else member_id
+        upload = SimpleUploadedFile(name, data, content_type=content_type)
+        return self.client.post(PHOTO_URL.format(target), {'photo': upload})
+
+    def download(self, actor=None, member_id=None):
+        if actor is None:
+            self.client.logout()
+        else:
+            self.login(actor)
+        target = self.member.pk if member_id is None else member_id
+        return self.client.get(PHOTO_URL.format(target))
+
+    def media_files(self):
+        return list(Path(self.media_temp.name).rglob('*'))
+
+
+class PhotoUploadTests(PhotoApiTestCase):
+    def test_s21_upload_stores_a_uuid_jpeg_under_the_media_root(self):
+        response = self.upload(image_bytes(), name='foto de.mi perro.PNG')
+
+        self.assertEqual(response.status_code, 200)
+        body = response.json()
+        self.assertEqual(body['photo'], PHOTO_URL.format(self.member.pk))
+        path, data, facts = stored_image(self.member)
+        self.assertEqual(facts['format'], 'JPEG')
+        name = Path(self.member.photo.name)
+        self.assertEqual(name.parent.as_posix(), 'socios')
+        self.assertEqual(name.suffix, '.jpg')
+        uuid.UUID(name.stem)
+        self.assertNotIn('foto', self.member.photo.name)
+        self.assertNotIn('perro', self.member.photo.name)
+        self.assertNotIn('PNG', self.member.photo.name)
+        self.assertEqual(path.resolve().parent, (Path(settings.MEDIA_ROOT) / 'socios').resolve())
+        self.assertNotIn(settings.BASE_DIR.resolve(), path.resolve().parents)
+        self.assertTrue(data.startswith(b'\xff\xd8'))
+
+    def test_s21_long_side_is_800_px_without_changing_the_aspect_ratio(self):
+        response = self.upload(image_bytes(size=(1600, 400)))
+
+        self.assertEqual(response.status_code, 200)
+        _, _, facts = stored_image(self.member)
+        self.assertEqual(facts['size'], (800, 200))
+
+    def test_s21_a_smaller_image_is_not_upscaled(self):
+        response = self.upload(image_bytes(size=(300, 200)))
+
+        self.assertEqual(response.status_code, 200)
+        _, _, facts = stored_image(self.member)
+        self.assertEqual(facts['size'], (300, 200))
+
+    def test_s21_orientation_is_applied_before_exif_is_stripped(self):
+        # Orientation 6 rotates the 1200x600 source to 600x1200; scaling its
+        # long side to 800 must produce 400x800, not 800x400.
+        source = image_bytes('JPEG', size=(1200, 600), orientation=6, gps=True)
+        with Image.open(io.BytesIO(source)) as check:
+            self.assertEqual(check.getexif()[ExifTags.Base.Orientation], 6)
+            self.assertIn(1, check.getexif().get_ifd(ExifTags.IFD.GPSInfo))
+
+        response = self.upload(source, name='EXIF.jpg', content_type='image/jpeg')
+
+        self.assertEqual(response.status_code, 200)
+        _, _, facts = stored_image(self.member)
+        self.assertEqual(facts['size'], (400, 800))
+        self.assertEqual(facts['exif'], {})
+        self.assertNotIn('gps', facts)
+
+    def test_s21_png_is_accepted_and_reencoded_as_jpeg(self):
+        response = self.upload(
+            image_bytes('PNG', size=(100, 100)), name='real.png', content_type='image/png'
+        )
+
+        self.assertEqual(response.status_code, 200)
+        _, _, facts = stored_image(self.member)
+        self.assertEqual(facts['format'], 'JPEG')
+        self.assertEqual(facts['size'], (100, 100))
+        self.assertEqual(response.json()['photo'], PHOTO_URL.format(self.member.pk))
+
+    def test_s21_webp_is_accepted_and_reencoded_as_jpeg(self):
+        response = self.upload(
+            image_bytes('WEBP', size=(90, 120)), name='real.webp', content_type='image/webp'
+        )
+
+        self.assertEqual(response.status_code, 200)
+        _, _, facts = stored_image(self.member)
+        self.assertEqual(facts['format'], 'JPEG')
+        self.assertEqual(facts['size'], (90, 120))
+
+    def test_s21_heic_is_rejected_with_a_clear_message(self):
+        # Pillow cannot decode HEIC; the file surfaces as an unidentified
+        # format, so the message names HEIC without asserting what the bytes
+        # actually are.
+        heic_like = b'\x00\x00\x00\x18ftypheic\x00\x00\x00\x00heicmif1' + b'\x00' * 64
+
+        response = self.upload(heic_like, name='foto.heic', content_type='image/heic')
+
+        self.assertEqual(response.status_code, 400)
+        self.assertEqual(response.json(), {'photo': [UNSUPPORTED_MESSAGE]})
+        self.assertIn(HEIC_MESSAGE, response.json()['photo'][0])
+        self.member.refresh_from_db()
+        self.assertFalse(self.member.photo)
+        self.assertEqual(self.media_files(), [])
+
+    def test_s21_upload_above_five_megabytes_is_rejected(self):
+        response = self.upload(b'\x00' * (MAX_UPLOAD_BYTES + 1))
+
+        self.assertEqual(response.status_code, 400)
+        self.assertEqual(response.json(), {'photo': [SIZE_MESSAGE]})
+        self.member.refresh_from_db()
+        self.assertFalse(self.member.photo)
+        self.assertEqual(self.media_files(), [])
+
+    def test_s30_processed_result_above_five_megabytes_is_rejected(self):
+        # 800px JPEG quality 80 never realistically exceeds 5 MB, so the
+        # guard is pinned by lowering only the output threshold.
+        from unittest.mock import patch
+
+        with patch('apps.members.photos.MAX_OUTPUT_BYTES', 64):
+            response = self.upload(image_bytes(size=(100, 100)))
+
+        self.assertEqual(response.status_code, 400)
+        self.assertEqual(response.json(), {'photo': [TOO_LARGE_OUTPUT_MESSAGE]})
+        self.member.refresh_from_db()
+        self.assertFalse(self.member.photo)
+        self.assertEqual(self.media_files(), [])
+
+    def test_s21_malformed_and_non_image_uploads_are_field_errors(self):
+        for payload, name in ((b'not an image at all', 'fake.png'), (b'', 'empty.jpg')):
+            with self.subTest(name=name):
+                response = self.upload(payload, name=name)
+
+                self.assertEqual(response.status_code, 400)
+                self.assertIn('photo', response.json())
+                self.assertIsInstance(response.json()['photo'], list)
+                self.member.refresh_from_db()
+                self.assertFalse(self.member.photo)
+        self.assertEqual(self.media_files(), [])
+
+    def test_s21_decompression_bomb_is_rejected_as_a_field_error(self):
+        from unittest.mock import patch
+
+        with patch('apps.members.photos.MAX_IMAGE_PIXELS', 100):
+            response = self.upload(image_bytes(size=(200, 200)))
+
+        self.assertEqual(response.status_code, 400)
+        self.assertIn('photo', response.json())
+        self.assertEqual(self.media_files(), [])
+
+    def test_s21_missing_photo_field_is_a_field_error(self):
+        self.login(self.admin)
+        response = self.client.post(PHOTO_URL.format(self.member.pk), {})
+
+        self.assertEqual(response.status_code, 400)
+        self.assertIn('photo', response.json())
+        self.assertEqual(self.media_files(), [])
+
+
+class PhotoReplacementTests(PhotoApiTestCase):
+    def test_s21_replacement_deletes_the_previous_file_and_keeps_exactly_one(self):
+        first = self.upload(image_bytes(size=(400, 200)), name='first.png')
+        self.assertEqual(first.status_code, 200)
+        _, old_bytes, _ = stored_image(self.member)
+        old_name = self.member.photo.name
+
+        second = self.upload(image_bytes(size=(600, 300)), name='second.png')
+        self.assertEqual(second.status_code, 200)
+        _, new_bytes, _ = stored_image(self.member)
+
+        self.assertNotEqual(old_name, self.member.photo.name)
+        self.assertNotEqual(old_bytes, new_bytes)
+        self.assertFalse((Path(settings.MEDIA_ROOT) / old_name).exists())
+        self.assertEqual([path for path in self.media_files() if path.is_file()], [
+            Path(settings.MEDIA_ROOT) / self.member.photo.name
+        ])
+
+    def test_s21_failed_replacement_keeps_the_previous_photo(self):
+        first = self.upload(image_bytes(size=(400, 200)), name='first.png')
+        self.assertEqual(first.status_code, 200)
+        _, before, _ = stored_image(self.member)
+        previous_name = self.member.photo.name
+
+        rejected = self.upload(b'\x00' * (MAX_UPLOAD_BYTES + 1), name='huge.png')
+
+        self.assertEqual(rejected.status_code, 400)
+        _, after, _ = stored_image(self.member)
+        self.assertEqual(after, before)
+        self.assertEqual(self.member.photo.name, previous_name)
+        self.assertEqual([path for path in self.media_files() if path.is_file()], [
+            Path(settings.MEDIA_ROOT) / previous_name
+        ])
+
+    def test_s21_a_failed_database_write_leaves_no_orphan_file(self):
+        from unittest.mock import patch
+
+        with patch.object(Member, 'save', side_effect=OSError('database down')):
+            with self.assertRaises(OSError):
+                self.upload(image_bytes(size=(100, 100)))
+
+        self.assertEqual([path for path in self.media_files() if path.is_file()], [])
+        self.member.refresh_from_db()
+        self.assertFalse(self.member.photo)
+
+
+class PhotoAccessTests(PhotoApiTestCase):
+    def setUp(self):
+        super().setUp()
+        response = self.upload(image_bytes(size=(200, 100)))
+        self.assertEqual(response.status_code, 200)
+        _, self.photo_bytes, _ = stored_image(self.member)
+
+    def download_bytes(self, actor):
+        response = self.download(actor)
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response['Content-Type'], 'image/jpeg')
+        return b''.join(response.streaming_content)
+
+    def test_s21_s24_admin_recepcion_and_professor_can_download_bytes(self):
+        for actor in (self.admin, self.reception, self.professor):
+            with self.subTest(role=actor.role):
+                self.assertEqual(self.download_bytes(actor), self.photo_bytes)
+
+    def test_s24_professor_upload_is_the_uniform_404_but_download_is_allowed(self):
+        missing = self.download(self.professor, member_id=999999)
+        self.assertEqual(missing.status_code, 404)
+        self.assertEqual(missing.json(), NOT_FOUND_BODY)
+
+        before = self.member.photo.name
+        response = self.upload(
+            image_bytes(size=(120, 120)), actor=self.professor, name='forbidden.png'
+        )
+
+        self.assertEqual(response.status_code, 404)
+        self.assertEqual(response.json(), missing.json())
+        self.assertEqual(self.download_bytes(self.professor), self.photo_bytes)
+        self.member.refresh_from_db()
+        self.assertEqual(self.member.photo.name, before)
+        self.assertEqual(
+            [path for path in self.media_files() if path.is_file()],
+            [Path(settings.MEDIA_ROOT) / before],
+        )
+
+    def test_s21_s24_anonymous_download_is_the_uniform_404(self):
+        missing = self.download(member_id=999999)
+        self.assertEqual(missing.status_code, 404)
+        self.assertEqual(missing.json(), NOT_FOUND_BODY)
+
+        response = self.download()
+        self.assertEqual(response.status_code, 404)
+        self.assertEqual(response.json(), missing.json())
+
+    def test_s24_role_denied_download_is_the_uniform_404(self):
+        guest = staff_user('guest', 'guest')
+        missing = self.download(guest, member_id=999999)
+
+        response = self.download(guest)
+        self.assertEqual(missing.status_code, 404)
+        self.assertEqual(response.status_code, 404)
+        self.assertEqual(response.json(), missing.json())
+
+    def test_s21_member_without_a_photo_downloads_as_404(self):
+        other = Member.objects.create(
+            first_name='Sin', last_name='Foto', document_type='CC',
+            document_number='99888', phone='3009999999', email='',
+            birth_date=date(1990, 5, 4),
+            emergency_contact_first_name='Luis', emergency_contact_last_name='Perez',
+            emergency_contact_phone='3009876543', emergency_contact_relationship='Hermano',
+        )
+        response = self.download(self.admin, member_id=other.pk)
+
+        self.assertEqual(response.status_code, 404)
+        self.assertEqual(response.json(), NOT_FOUND_BODY)
+
+    def test_s21_missing_member_upload_and_download_are_uniform_404(self):
+        missing = self.download(self.admin, member_id=999999)
+        self.assertEqual(missing.status_code, 404)
+
+        upload = self.upload(image_bytes(), member_id=999999)
+        self.assertEqual(upload.status_code, 404)
+        self.assertEqual(upload.json(), missing.json())
+        self.assertEqual(
+            [path for path in self.media_files() if path.is_file()],
+            [Path(settings.MEDIA_ROOT) / self.member.photo.name],
+        )
+
+
+class PhotoOptionalCreateTests(PhotoApiTestCase):
+    def test_s21_create_without_a_photo_still_works(self):
+        self.login(self.admin)
+        response = self.client.post(
+            MEMBERS_URL,
+            {
+                'first_name': 'Nuevo', 'last_name': 'Socio', 'document_type': 'CC',
+                'document_number': '99888', 'phone': '3005551234', 'email': '',
+                'birth_date': '1990-05-04',
+                'emergency_contact_first_name': 'Luis',
+                'emergency_contact_last_name': 'Perez',
+                'emergency_contact_phone': '3009876543',
+                'emergency_contact_relationship': 'Hermano',
+            },
+            content_type='application/json',
+        )
+
+        self.assertEqual(response.status_code, 201)
+        self.assertIsNone(response.json()['photo'])
+        created = Member.objects.get(pk=response.json()['id'])
+        self.assertFalse(created.photo)
+        self.assertEqual(self.media_files(), [])

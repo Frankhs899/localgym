@@ -11,6 +11,7 @@ rules through ``ModelForm.full_clean()``.
 import re
 from calendar import monthrange
 from datetime import date
+from uuid import uuid4
 
 from django.conf import settings
 from django.core.exceptions import NON_FIELD_ERRORS, ValidationError
@@ -56,6 +57,11 @@ def normalize_phone_number(value):
     return PHONE_PREFIX_RE.sub('', local_number, count=1)
 
 
+def member_photo_path(instance, filename):
+    """Server-generated uuid4 path; the client's filename is never used (S21)."""
+    return f'socios/{uuid4()}.jpg'
+
+
 def is_adult(birth_date, today=None):
     """Whether birth_date is at or before today minus 18 years (S18, L3).
 
@@ -91,6 +97,9 @@ class Member(AuditableModel):
     emergency_contact_phone = models.CharField(max_length=20)
     emergency_contact_relationship = models.CharField(max_length=50)
     is_active = models.BooleanField(default=True)
+    # One optional photo per member; the upload endpoint owns the processed
+    # bytes. editable=False keeps ModelForms/admin from writing raw files.
+    photo = models.ImageField(upload_to=member_photo_path, blank=True, editable=False)
 
     created_by = models.ForeignKey(
         settings.AUTH_USER_MODEL,

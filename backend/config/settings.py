@@ -164,6 +164,13 @@ FRONTEND_DIST = BASE_DIR.parent / 'frontend' / 'dist'
 WHITENOISE_ROOT = FRONTEND_DIST
 STATIC_ROOT = BASE_DIR / 'staticfiles'
 
+# S21/S6: member photos are files under the persistent data directory, never
+# in the repository and never public static files. MEDIA_URL stays empty: the
+# only URL exposed for a photo is the authenticated /api/members/<pk>/photo/
+# endpoint, built by the serializer with reverse().
+MEDIA_ROOT = DATA_DIR / 'media'
+MEDIA_URL = ''
+
 # Default primary key field type
 # https://docs.djangoproject.com/en/5.2/ref/settings/#default-auto-field
 
