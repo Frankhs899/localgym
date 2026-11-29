@@ -23,15 +23,15 @@ que lo pinta (shell, login y perfil), nunca globalmente: sobre una tarjeta clara
 - **Shell de los artboards:** el comportamiento del shell (toggle del nav, Escape, scrim)
   vive una sola vez en `design/design-system/shell.js` y se carga con un `<script src>`
   clásico, nunca inlineado ni como módulo (los boards se abren por `file://`, donde los
-  módulos quedan bloqueados por CORS). Boards 05 y 06 lo usan; 01, 02 y 04 conservan su copia
+  módulos quedan bloqueados por CORS). Boards 05, 06 y 07 lo usan; 01, 02 y 04 conservan su copia
   inline —la de 04 es idéntica a `shell.js`— como deuda de migración; 03 no tiene shell
   (login, sin nav). Requisito del board que carga `shell.js`: deben existir `#menu-btn` y
   `.scrim` —el script hace `document.querySelector('.scrim')`, el primer `.scrim` en
   orden del documento, y llama `addEventListener` sobre ambos sin comprobar nulos, así
   que un board sin uno de los dos lanza `Cannot read properties of null`. Consecuencia
-  para T5 (modal de baja): un velo de overlay **no** reutiliza la clase `.scrim` —según
-  orden del documento robaría el cierre del shell o perdería contra él—; se pinta con el
-  token `--scrim` pero con otra clase.
+  aplicada por el modal de baja (#44): un velo de overlay **no** reutiliza la clase
+  `.scrim` —según orden del documento robaría el cierre del shell o perdería contra
+  él—; se pinta con el token `--scrim` y una clase propia, `.baja-scrim`.
 
 ## Superficies y elevación
 
@@ -234,8 +234,8 @@ Reglas heredadas del artboard; cualquier implementación nueva las respeta.
   `--line-strong` (S3: la cara del socio, nunca el documento); reemplazarlo es acción
   fantasma. Las acciones de la ficha: **Editar datos** es el botón primario (la única
   masa de lima de la vista) y el gatillo de baja es texto y borde `--danger` con la copia
-  «dar de baja» (R5 de #5) — el modal que lo abre se ratifica en T5 de #44, acá se pinta
-  solo el gatillo. Para `recepcion` el número de documento lleva la regla *Deshabilitado
+  «dar de baja» (R5 de #5); el modal que lo abre es la regla **Modal de baja** de abajo,
+  ratificada en este mismo board. Para `recepcion` el número de documento lleva la regla *Deshabilitado
   y solo lectura* de arriba: `readonly` + `aria-readonly="true"`, valor `--text-2`,
   candado `--muted` anclado `right:6px` con la reserva de ancho en `calc()` de tokens,
   y la explicación de R7 por `aria-describedby`; nunca oculto, nunca `disabled`, nunca
@@ -243,15 +243,23 @@ Reglas heredadas del artboard; cualquier implementación nueva las respeta.
   sistema, sin candado; los estados de error del alta (R9/R11) se pintan en su board
   `06-socio-alta.html` y la edición los toma de ahí cuando aplican. Fuente:
   `07-socio-detalle.html` (#44).
-- **Modal de baja — declarado, pendiente de artboard (#44).** Baja es un cambio de estado
-  (`inactivo`), no una eliminación (R5 de issue #5): no existe `DELETE`, entonces la copia
-  dice **"dar de baja"** y nunca "eliminar" ni "delete". El velo de fondo es `--scrim`, la
-  única transparencia de superficie aprobada. Mientras el modal está abierto, el contenido
-  de fondo va a `inert` —la misma regla que la sección "Drawer del nav fuera de pantalla
-  pero vivo" exige para el drawer—, Escape lo cierra y el foco vuelve al elemento que lo
-  abrió. Lo destructivo usa `--danger` (7.80:1 sobre el lienzo). No se ratifica acá: la
-  superficie del panel, su tamaño y su jerarquía interna los ratifica el artboard del modal
-  de baja (T5 de #44).
+- **Modal de baja** — ratificado en `07-socio-detalle.html` (#44). Baja es un cambio de
+  estado (`inactivo`), no una eliminación (R5 de issue #5): no existe `DELETE`, entonces
+  la copia dice **«dar de baja»** y nunca «eliminar» ni «delete». El velo de fondo es el
+  token `--scrim` con una clase **propia**, `.baja-scrim`: la clase `.scrim` es del nav
+  del shell (ver arriba) y una overlay que la reutilizase robaría o perdería su cierre
+  según orden del documento. Mientras el modal está abierto, el contenido de fondo va a
+  `inert` —la misma regla que la sección "Drawer del nav fuera de pantalla pero vivo"
+  exige para el drawer—, nunca `aria-hidden`: lo inalcanzable queda inerte, el markup no
+  miente. Escape lo cierra y el foco vuelve al gatillo que lo abrió. El foco inicial
+  entra por la acción segura (Cancelar), no por la destructiva: Enter solo nunca da de
+  baja. Lo destructivo usa `--danger` en texto y borde (7.80:1 sobre el lienzo), la
+  misma pinta del gatillo; la superficie es un panel `--panel` con borde `--line-strong`
+  y `--radius-panel`, título a `--fs-head` y copia en `--text-2`. Semántica accesible:
+  `role="dialog"`, `aria-modal="true"` y el título como nombre accesible
+  (`aria-labelledby`). El dialog vive **fuera** del nodo al que `inert` se aplica. El
+  modal **confirma**: la baja se aplica al confirmarla, nunca dentro de la ventana —
+  nada del panel del socio cambia en él.
 - **Control de revelar** — botón quieto dentro del campo de contraseña, anclado a la derecha
   (`right:6px`, la excepción de geometría ya registrada), texto `--fs-meta` peso 600: `--text-2`
   mientras la contraseña está oculta y `--accent` mientras está visible. La etiqueta **es la
@@ -344,11 +352,11 @@ Reglas heredadas del artboard; cualquier implementación nueva las respeta.
   credenciales) y `04-perfil.html` (variante administradora y variante profesor de solo
   lectura, entregadas como T8 de #27). A board 02 solo no asisten: ese board es la dirección
   ratificada de #27, y estas pantallas derivan del mismo documento, no del board.
-  Lo que no tiene artboard en ninguna parte es otra cosa: el modal de baja y cualquier
+  Lo que no tiene artboard en ninguna parte es otra cosa: cualquier
   pantalla de membresías/pagos (dominio de issue #6) — artboards pendientes; sus reglas
   escritas acá, cuando ya están escritas, valen solo como contrato declarado (#44), no como
    visual ratificado. El alta de socio está ratificada en `06-socio-alta.html` (#44)
-   y el detalle y la edición de socio en `07-socio-detalle.html` (#44).
+   y el detalle, la edición y el modal de baja de socio en `07-socio-detalle.html` (#44).
 - **Tokens no usados por el artboard y sin veredicto:** ninguna. El `:root` del artboard es
   exactamente el conjunto de la tabla, sin residuos.
 

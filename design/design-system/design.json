@@ -47,8 +47,8 @@
     },
     {
       "file": "07-socio-detalle.html",
-      "title": "Detalle y edición de socio",
-      "tradeoff": "El mismo registro en ficha de lectura, edición y variante recepcion para que la restricción se lea como estado y no como otras pantallas; el costo es que la variante recepcion se muestra como componente (el campo con candado) y no como pantalla completa de recepción",
+      "title": "Detalle y edición de socio · modal de baja",
+      "tradeoff": "El mismo registro en ficha de lectura, edición y variante recepcion para que la restricción se lea como estado y no como otras pantallas, y también el modal de baja con sus estados; el costo es que la variante recepcion se muestra como componente (el campo con candado), el modal comparte la lámina con la ficha que lo abre en lugar de una pantalla aparte, y las láminas de estado del modal son pintura estática que convive con la UI real",
       "width": 1440,
       "height": 900
     }
