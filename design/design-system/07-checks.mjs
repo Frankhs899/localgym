@@ -73,8 +73,10 @@
  *               line). A chip drifted to a text run loses the box and fails.
  *  mobile card   - below 700px the LAYOUT MODE changes: thead gone, table/tbody/tr/td
  *               all block, the row a card (10px radius, 1px solid border, 12px below)
- *               at the stated card height (287.63px @640), and the estado chip keeps a
- *               natural width flush against the cell's left edge under its label.
+ *               whose height must equal its own stacked content (cells + the card's
+ *               declared padding and borders; derived, never a pinned number), and the
+ *               estado chip keeps a natural width flush against the cell's left edge
+ *               under its label.
  *  empty state   - reachable on first paint and painted (dashed --line-strong box,
  *               icon block --panel-2 34px tall, copy colors read against the board's
  *               own :root), ratified copy, and DISTINCT from the no-match state: a real
@@ -117,7 +119,7 @@
 
 import {
   readFileSync, writeFileSync, unlinkSync, existsSync,
-  mkdtempSync, rmSync, statSync, readdirSync,
+  mkdtempSync, rmSync, readdirSync,
 } from "node:fs";
 import { createHash, randomBytes } from "node:crypto";
 import { execFileSync } from "node:child_process";
@@ -904,8 +906,10 @@ function checkListing() {
   // Stated row height: system.md states the number the probe re-measures ("alto de
   // fila 52.8px a 1440 ... ±1px"); the check reads it from there, never from a local
   // literal. The tolerance is the doc's own ±1px.
-  const rowName = contract.rowH !== null ? contract.rowH + "px ±" + contract.rowTol + "px (system.md)" : "stated";
-  check("listing " + wt + " @1440: rows render on a real input and sit at the stated " + rowName + " row height (row0/row1 measured " + desk["row0.h"] + "/" + desk["row1.h"] + ")",
+  // The missing-value fallback must not repeat the label's own "stated" and must read
+  // as a sentence when the doc value is null.
+  const rowName = contract.rowH !== null ? contract.rowH + "px ±" + contract.rowTol + "px (system.md) " : "";
+  check("listing " + wt + " @1440: rows render on a real input and sit at the stated " + rowName + "row height (row0/row1 measured " + desk["row0.h"] + "/" + desk["row1.h"] + ")",
     contract.rowH !== null && contract.rowTol !== null && desk["rows"] === "15" && !desk[FATAL_KEY]
       && approx(desk["row0.h"], contract.rowH, contract.rowTol) && approx(desk["row1.h"], contract.rowH, contract.rowTol),
     "rows=" + desk["rows"] + " rowContract=" + JSON.stringify(contract.rowH) + (desk[FATAL_KEY] ? " fatal=" + desk[FATAL_KEY] : ""));
@@ -953,7 +957,7 @@ function checkListing() {
   // S7: the 44px touch target of the row actions is proven, not only painted: at the
   // mobile viewport every row-action .btn-sm must measure at least the doc-stated
   // number on its shorter side, judged on the WORST button of the whole results set.
-  check("touch target " + wt + " @640: every row-action .btn-sm in the mobile cards paints at least " + (contract.touchMin !== null ? contract.touchMin : "stated") + "px on its shorter side (worst " + mob["touch.min"] + "px over " + mob["touch.count"] + " buttons)",
+  check("touch target " + wt + " @640: every row-action .btn-sm in the mobile cards paints at least " + (contract.touchMin !== null ? contract.touchMin + "px" : "its stated minimum") + " on its shorter side (worst " + mob["touch.min"] + "px over " + mob["touch.count"] + " buttons)",
     contract.touchMin !== null && !mob[FATAL_KEY] && num(mob["touch.count"]) >= 10
       && num(mob["touch.min"]) >= contract.touchMin - 0.15,
     "count=" + mob["touch.count"] + " worst=" + mob["touch.min"] + " target=" + JSON.stringify(contract.touchMin) + (mob[FATAL_KEY] ? " fatal=" + mob[FATAL_KEY] : ""));
