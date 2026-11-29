@@ -57,6 +57,9 @@ INSTALLED_APPS = [
     'rest_framework',
     # Issue #4: staff accounts with roles (Fase 1 apps live in apps/).
     'apps.accounts',
+    # Issue #5, T1-T2: reusable audit base and the member domain.
+    'apps.core',
+    'apps.members',
 ]
 
 # Issue #4 (S1/S15): the project user is accounts.User. This must stay set
