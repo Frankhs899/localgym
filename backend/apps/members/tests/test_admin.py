@@ -1,8 +1,9 @@
-"""Django admin write-path tests for members (S8, S16, S19, S25/S32).
+"""Django admin write-path tests for members (S4, S8, S12, S16, S19, S25/S32).
 
 The admin is a second entry point: a plain save must not flip ``is_active``,
 it must reject values the API rejects, and deactivation must go through the
-explicit action that calls ``Member.deactivate(request.user)``.
+explicit action that calls ``Member.deactivate(request.user)``. No admin path
+may delete a member row.
 """
 
 from datetime import date
@@ -97,3 +98,31 @@ class MemberAdminWriteTests(TestCase):
         stored = Member.objects.get(pk=self.member.pk)
         self.assertFalse(stored.is_active)
         self.assertEqual(stored.updated_by_id, self.actor.pk)
+
+    def test_admin_delete_view_cannot_remove_a_member(self):
+        url = reverse('admin:members_member_delete', args=[self.member.pk])
+        response = self.client.post(url, {'post': 'yes'})
+        self.assertEqual(Member.objects.count(), 1)
+        self.assertTrue(Member.objects.filter(pk=self.member.pk).exists())
+        self.assertEqual(response.status_code, 403)
+
+    def test_changelist_does_not_offer_bulk_delete(self):
+        url = reverse('admin:members_member_changelist')
+        response = self.client.get(url)
+        self.assertEqual(response.status_code, 200)
+        choices = dict(response.context['action_form'].fields['action'].choices)
+        self.assertNotIn('delete_selected', choices)
+        self.assertIn('deactivate_members', choices)
+        response = self.client.post(
+            url,
+            {
+                'action': 'delete_selected',
+                '_selected_action': [str(self.member.pk)],
+                'index': '0',
+                'confirm': 'yes',
+            },
+            follow=True,
+        )
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(Member.objects.count(), 1)
+        self.assertTrue(Member.objects.filter(pk=self.member.pk).exists())

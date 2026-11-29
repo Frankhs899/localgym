@@ -31,6 +31,16 @@ class MemberAdmin(admin.ModelAdmin):
     )
     actions = ('deactivate_members',)
 
+    def has_delete_permission(self, request, obj=None):
+        """S4/S12: no admin user may delete a member row, not even a superuser."""
+        return False
+
+    def get_actions(self, request):
+        """Drop the site-wide bulk delete action from this changelist (S4/S12)."""
+        actions = super().get_actions(request)
+        actions.pop('delete_selected', None)
+        return actions
+
     @admin.action(description='Deactivate selected members')
     def deactivate_members(self, request, queryset):
         """Route admin bajas through the model method with the actor (S25)."""

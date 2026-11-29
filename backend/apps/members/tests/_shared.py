@@ -1,8 +1,9 @@
 """Shared HTTP fixtures for the members API test modules.
 
-The two test modules (test_serializers.py, test_permissions.py) exercise the
-same public endpoint. This module holds only the common payload, actors and
-base class; every assertion stays in the test that owns the rule.
+The HTTP test modules (test_serializers.py, test_permissions.py and
+test_correction_probes.py) exercise the same public endpoint. This module holds
+only the common payload, actors and base class; every assertion stays in the
+test that owns the rule.
 """
 
 from datetime import date
