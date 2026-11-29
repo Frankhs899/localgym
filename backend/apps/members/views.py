@@ -1,18 +1,40 @@
-"""Members resource API (issue #5, T5-T6).
+"""Members resource API (issue #5, T5-T6, T9).
 
 RoleRequired from accounts is the only permission layer: safe methods are
 readable by admin, recepcion and profesor; writes are limited to admin and
 recepcion, so a profesor gets the same 404 as a missing resource (S15/S24).
+The list action adds normalized search and fixed-size pagination (S20/S29).
 """
+
+import unicodedata
 
 from django.http import Http404
 from rest_framework import status, viewsets
 from rest_framework.exceptions import NotFound
+from rest_framework.pagination import PageNumberPagination
 from rest_framework.response import Response
 
 from apps.accounts.permissions import RoleRequired
-from apps.members.models import Member
+from apps.members.models import Member, normalize_document_number
 from apps.members.serializers import MemberSerializer
+
+SEARCH_PARAM = 'q'
+PAGE_SIZE = 15
+
+
+def normalize_search_text(value):
+    """Fold accents and case for Python-side comparison (S20/S29)."""
+    decomposed = unicodedata.normalize('NFD', value.strip())
+    return ''.join(
+        character for character in decomposed if not unicodedata.combining(character)
+    ).casefold()
+
+
+class MemberSearchPagination(PageNumberPagination):
+    """Fixed 15 rows per page; DRF's default count/next/previous/results envelope."""
+
+    page_size = PAGE_SIZE
+    page_size_query_param = None
 
 
 class MemberViewSet(viewsets.ModelViewSet):
@@ -21,10 +43,49 @@ class MemberViewSet(viewsets.ModelViewSet):
     queryset = Member.objects.all()
     serializer_class = MemberSerializer
     permission_classes = [RoleRequired]
+    pagination_class = MemberSearchPagination
     read_roles = ('admin', 'recepcion', 'profesor')
     write_roles = ('admin', 'recepcion')
     # S12/S25: deactivation is "PATCH is_active=false" through the model.
     http_method_names = ['get', 'post', 'put', 'patch', 'head', 'options']
+
+    def get_queryset(self):
+        queryset = super().get_queryset()
+        # Search is a list-only feature: detail/update routes must still find
+        # their row without a ?q= parameter.
+        if self.action != 'list':
+            return queryset
+
+        query = self.request.query_params.get(SEARCH_PARAM, '')
+        name_needle = normalize_search_text(query)
+        if not name_needle:
+            # S20: an absent, empty or whitespace-only query is never the
+            # whole list.
+            return Member.objects.none()
+
+        # S10/S29: document queries use the model's own separator-stripping
+        # normalization; names are folded here because SQLite cannot compare
+        # accents. Loading and sorting in Python is the accepted trade-off for
+        # gym volume — no denormalized search column.
+        document_needle = normalize_document_number(query).casefold()
+        matches = []
+        for member in queryset:
+            document = normalize_document_number(member.document_number).casefold()
+            if (
+                name_needle in normalize_search_text(member.first_name)
+                or name_needle in normalize_search_text(member.last_name)
+                or (document_needle and document_needle in document)
+            ):
+                matches.append(member)
+        matches.sort(
+            key=lambda member: (
+                normalize_search_text(member.last_name),
+                normalize_search_text(member.first_name),
+                normalize_document_number(member.document_number),
+                member.pk,
+            )
+        )
+        return matches
 
     def get_object(self):
         # S24: a missing member and a role denial must return the same 404.
