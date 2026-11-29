@@ -60,6 +60,30 @@
  *               &amp; first; pinned so the order can never be "reordered" silently).
  *  litter      - the tracked design dir holds no ._checks07-* stamp litter after a
  *               run (swept on sight, names reported; see sweepLitter).
+ *
+ * #44 T6-b additions (board 02, the ratified listing — measures, never declared CSS):
+ *  listing rows  - the desktop table renders its 15-row stated page with the row height
+ *               system.md states (52.8px @1440). Rows only exist after the search field
+ *               receives a real input event (issue #5: no listing on an empty query),
+ *               and geometry is measured after fonts.ready + 300ms — the same scheme
+ *               design/tools/probe.mjs uses to publish the stated numbers.
+ *  estado cell   - the status chip is ONE element inside its cell: no loose text beside
+ *               it, its icon inside its box, inline-flex, and its height sits on the
+ *               token floor (2x --space-tight padding + 1px borders + the --fs-meta
+ *               line). A chip drifted to a text run loses the box and fails.
+ *  mobile card   - below 700px the LAYOUT MODE changes: thead gone, table/tbody/tr/td
+ *               all block, the row a card (10px radius, 1px solid border, 12px below)
+ *               at the stated card height (287.63px @640), and the estado chip keeps a
+ *               natural width flush against the cell's left edge under its label.
+ *  empty state   - reachable on first paint and painted (dashed --line-strong box,
+ *               icon block --panel-2 34px tall, copy colors read against the board's
+ *               own :root), ratified copy, and DISTINCT from the no-match state: a real
+ *               typed term yields that one, and the state's own clear button brings the
+ *               empty state back.
+ *  board override - CHECKS_LISTING_BOARD=<path> runs ONLY the listing checks against a
+ *               mutated OS-temp copy of board 02 instead of the tracked file. It exists
+ *               for the RED proofs: a sabotage of each pinned behaviour must be caught
+ *               with the right failure. Absent, the tracked board is judged.
  */
 
 import {
@@ -74,6 +98,7 @@ import { tmpdir } from "node:os";
 
 const dir = dirname(fileURLToPath(import.meta.url));
 const BOARD = join(dir, "07-socio-detalle.html");
+const LISTING_BOARD = join(dir, "02-neutral-signal.html");
 const LOGIN = join(dir, "03-login.html");
 const SYSTEM_MD = resolve(dir, "..", "system.md");
 const FATAL_KEY = "fatal";
@@ -299,6 +324,197 @@ const MODAL_INJECT = `<script>
     push('chip.after',txt(document.querySelector('.chip')));
     push('doc.after',document.getElementById('doc-edit').value);
   }catch(e){push('fatal',String(e.message));}
+  out.textContent=JSON.stringify(res);
+  document.body.appendChild(out);
+})();
+</script>`;
+
+// Injected for board 02 in the rows scenario (T6-b). SCEN is spliced before injection:
+// "rows" types a real search into #q first — the listing renders ZERO rows on an empty
+// query by rule — while the empty scenario is a separate inject below. Geometry waits
+// for fonts.ready + 300ms (the scheme that publishes system.md's stated numbers), and
+// the card measurements ride the same run at <=700px, observed through matchMedia,
+// never a width assumption.
+const LISTING_INJECT = `<script>
+(function(){
+  var SCEN='@@SCEN@@';
+  var res=[];
+  var out=document.createElement('pre');
+  out.id='checksout';
+  function flush(){out.textContent=JSON.stringify(res);}
+  function push(k,v){res.push([k,String(v)]);flush();}
+  window.addEventListener('error',function(ev){push('pageerror',String(ev.message));});
+  function rr(n){return Math.round(n*100)/100;}
+  function nump(v){var n=parseFloat(v);return isNaN(n)?0:n;}
+  function box(el){var r=el.getBoundingClientRect();return {h:rr(r.height),w:rr(r.width),left:rr(r.left)};}
+  function tok(name){
+    var s=document.createElement('span');
+    s.style.color='var(--'+name+')';
+    s.style.position='absolute';
+    s.style.visibility='hidden';
+    document.body.appendChild(s);
+    var c=getComputedStyle(s).color;
+    s.parentNode.removeChild(s);
+    return c;
+  }
+  function norm(s){return String(s||'').replace(/\\s+/g,' ').trim();}
+  function type(v){
+    var inp=document.getElementById('q');
+    inp.value=v;
+    inp.dispatchEvent(new Event('input',{bubbles:true}));
+  }
+  function measure(){
+    try{
+      var rows=document.querySelectorAll('#rows tr');
+      push('rows',rows.length);
+      if(!rows.length){push('fatal','no rows in #rows: the results state never painted');return;}
+      push('view.mobile',window.matchMedia('(max-width:700px)').matches);
+      push('row0.h',box(rows[0]).h);
+      if(rows[1]){push('row1.h',box(rows[1]).h);}
+      var td=rows[0].querySelector('td[data-label="Estado"]');
+      if(!td){push('fatal','row 0 has no td[data-label="Estado"]');return;}
+      var chip=td.firstElementChild;
+      push('estado.children',chip?td.children.length:0);
+      push('estado.child',chip?chip.tagName+'.'+chip.className:'none');
+      push('estado.textMatches',chip?norm(td.textContent)===norm(chip.textContent):'false');
+      push('estado.icon',chip?!!chip.querySelector('svg'):'false');
+      push('estado.display',chip?getComputedStyle(chip).display:'none');
+      var cb=box(chip);
+      push('chip.h',cb.h);
+      push('chip.w',cb.w);
+      var rootcs=getComputedStyle(document.documentElement);
+      var rootPr=(function(n){return String(rootcs.getPropertyValue(n));});
+      var meta=nump(rootPr('--fs-meta'))||12;
+      /* The floor uses a COMPUTED element, never parsed declarations: a custom
+         property's getPropertyValue is the raw source (calc() unresolved, vars
+         unresolved), so parsing it reads two zeros into the floor (observed:
+         --space-tight parsed to 0 and the floor fell to 19.4px while the real chip
+         painted 27.39px). The probe element makes the engine apply the same tokens
+         the chip uses, so the floor is the number a real chip cannot sit below. */
+      var floorProbe=document.createElement('span');
+      floorProbe.style.cssText='position:absolute;visibility:hidden;height:calc(2*var(--space-tight) + 2*1px + var(--fs-meta)*1.45)';
+      floorProbe.textContent='x';
+      document.body.appendChild(floorProbe);
+      push('tokens.minChipH',rr(Math.max(floorProbe.getBoundingClientRect().height, meta*1.45+2+8)));
+      floorProbe.parentNode.removeChild(floorProbe);
+      if(window.matchMedia('(max-width:700px)').matches){
+        var thead=document.querySelector('thead');
+        var table=document.querySelector('table');
+        var cardcs=getComputedStyle(rows[0]);
+        push('ml.head',thead?getComputedStyle(thead).display:'absent');
+        push('ml.table',table?getComputedStyle(table).display:'absent');
+        push('ml.tbody',table&&table.tBodies[0]?getComputedStyle(table.tBodies[0]).display:'absent');
+        push('ml.tr',cardcs.display);
+        push('ml.radius',cardcs.borderTopLeftRadius);
+        push('ml.bw',cardcs.borderTopWidth+' '+cardcs.borderTopStyle);
+        push('ml.margin',cardcs.marginBottom);
+        push('ml.td',getComputedStyle(td).display);
+        push('ml.td.left',box(td).left);
+        push('ml.td.w',box(td).w);
+        push('ml.td.pad',getComputedStyle(td).paddingLeft);
+        push('ml.chip.left',cb.left);
+        push('ml.chip.w',cb.w);
+      }
+    }catch(e){push('fatal',String(e.message));}
+    flush();
+  }
+  function boot(){
+    try{ if(SCEN==='rows') type('ar'); }catch(e){push('actErr',String(e.message));}
+    if(document.fonts&&document.fonts.ready){
+      document.fonts.ready.then(function(){setTimeout(function(){ try{measure();}catch(e){push('fatal',String(e.message));flush();} },300);})
+        .catch(function(){try{measure();}catch(e){push('fatal',String(e.message));flush();}});
+    } else {
+      setTimeout(function(){ try{measure();}catch(e){push('fatal',String(e.message));flush();} },300);
+    }
+  }
+  if(document.readyState==='complete'){setTimeout(boot,0);}
+  else{window.addEventListener('load',boot);}
+  /* The node must exist in the dumped DOM from the start: async pushes update the
+     already-attached element (same scheme BOARD_INJECT uses after fonts.ready). */
+  out.textContent=JSON.stringify(res);
+  document.body.appendChild(out);
+})();
+</script>`;
+
+// Injected for the empty states (T6-b): the untouched first paint (empty query), then a
+// real typed term, then the state's own escape — the clear button must bring the empty
+// state back. Colors travel through the tok() probe so the pins compare paint against
+// the board's own :root, never a palette snapshot.
+const LISTING_EMPTY_INJECT = `<script>
+(function(){
+  var res=[];
+  var out=document.createElement('pre');
+  out.id='checksout';
+  function flush(){out.textContent=JSON.stringify(res);}
+  function push(k,v){res.push([k,String(v)]);flush();}
+  window.addEventListener('error',function(ev){push('pageerror',String(ev.message));});
+  function rr(n){return Math.round(n*100)/100;}
+  function nump(v){var n=parseFloat(v);return isNaN(n)?0:n;}
+  function box(el){var r=el.getBoundingClientRect();return {h:rr(r.height),w:rr(r.width),left:rr(r.left)};}
+  function tok(name){
+    var s=document.createElement('span');
+    s.style.color='var(--'+name+')';
+    s.style.position='absolute';
+    s.style.visibility='hidden';
+    document.body.appendChild(s);
+    var c=getComputedStyle(s).color;
+    s.parentNode.removeChild(s);
+    return c;
+  }
+  function norm(s){return String(s||'').replace(/\\s+/g,' ').trim();}
+  function type(v){
+    var inp=document.getElementById('q');
+    inp.value=v;
+    inp.dispatchEvent(new Event('input',{bubbles:true}));
+  }
+  function measure(){
+    try{
+      var eSt=document.getElementById('st-empty');
+      var nSt=document.getElementById('st-none');
+      var rSt=document.getElementById('st-results');
+      push('empty.hidden',eSt.hidden);
+      push('none.hidden',nSt.hidden);
+      push('results.hidden',rSt.hidden);
+      var eb=box(eSt);
+      push('empty.h',eb.h);
+      push('empty.w',eb.w);
+      var sb=eSt.querySelector('.state-box');
+      var cs=getComputedStyle(sb);
+      push('empty.borderStyle',cs.borderTopStyle);
+      push('empty.borderColor',cs.borderTopColor);
+      push('empty.radius',cs.borderTopLeftRadius);
+      var ico=eSt.querySelector('.state-ico');
+      push('ico.h',box(ico).h);
+      push('ico.bg',getComputedStyle(ico).backgroundColor);
+      var h2=eSt.querySelector('h2');
+      var p=eSt.querySelector('p');
+      push('h2.text',norm(h2.textContent));
+      push('p.text',norm(p.textContent));
+      push('h2.color',getComputedStyle(h2).color);
+      push('p.color',getComputedStyle(p).color);
+      push('tok.line-strong',tok('line-strong'));
+      push('tok.panel-2',tok('panel-2'));
+      push('tok.text',tok('text'));
+      push('tok.text-2',tok('text-2'));
+      type('zuluaga');
+      push('none2.hidden',nSt.hidden);
+      push('empty2.hidden',eSt.hidden);
+      push('results2.hidden',rSt.hidden);
+      push('none2.h2',norm(nSt.querySelector('h2').textContent));
+      push('none2.h2SameAsEmpty',norm(nSt.querySelector('h2').textContent)===norm(h2.textContent));
+      push('clear.btn',!!nSt.querySelector('#btn-clear'));
+      var clr=nSt.querySelector('#btn-clear');
+      if(clr){
+        clr.click();
+        push('empty3.hidden',eSt.hidden);
+        push('none3.hidden',nSt.hidden);
+      }
+    }catch(e){push('fatal',String(e.message));}
+    flush();
+  }
+  if(document.readyState==='complete'){setTimeout(measure,0);}
+  else{window.addEventListener('load',measure);}
+  /* Attached from the start, like the board inject; the pushes above flush it. */
   out.textContent=JSON.stringify(res);
   document.body.appendChild(out);
 })();
@@ -580,6 +796,95 @@ function checkModal() {
   check("no page/console error (modal pass)", !m["pageerror"] && !m[FATAL_KEY], m["pageerror"] || m[FATAL_KEY] || "");
 }
 
+// T6-b — the ratified listing (board 02, S2): four behaviours the doc ratifies that the
+// probe had never executed. All four are already painted on the board, so each check's
+// RED proof is a mutated OS-temp copy of the board judged by THESE SAME assertions (see
+// listingUnderTest()); a check that has never failed proves nothing.
+function listingUnderTest() {
+  const o = process.env.CHECKS_LISTING_BOARD;
+  return o && existsSync(o) ? o : LISTING_BOARD;
+}
+
+function checkListing() {
+  const board = listingUnderTest();
+  const wt = board === LISTING_BOARD ? "02" : "SABOTAGE copy";
+  if (board !== LISTING_BOARD) {
+    console.log("NOTE  listing checks run against a mutated copy (CHECKS_LISTING_BOARD): " + board);
+  }
+  const desk = kv(runChrome(board, LISTING_INJECT.replace("@@SCEN@@", "rows"), 1440));
+  const mob = kv(runChrome(board, LISTING_INJECT.replace("@@SCEN@@", "rows"), 640));
+  const empty = kv(runChrome(board, LISTING_EMPTY_INJECT, 1440));
+
+  // Stated row height (design/system.md, Densidad: fila de tabla = 52.8px @1440).
+  // Tolerance 1px: the row rides on wrapped text metrics, and the doc's own number came
+  // from the same probe scheme on the same board.
+  check("listing " + wt + " @1440: rows render on a real input and sit at the stated 52.8px row height (row0/row1 measured " + desk["row0.h"] + "/" + desk["row1.h"] + ")",
+    desk["rows"] === "15" && !desk[FATAL_KEY] && approx(desk["row0.h"], 52.8, 1) && approx(desk["row1.h"], 52.8, 1),
+    "rows=" + desk["rows"] + (desk[FATAL_KEY] ? " fatal=" + desk[FATAL_KEY] : ""));
+
+  // S5: the estado cell holds its own chip block — one element, no loose text beside it,
+  // icon inside it, and a real box on the token floor so a collapse to a text run dies.
+  check("estado cell " + wt + " @1440 is its own block: one chip element, cell text entirely inside it, icon inside its box, inline-flex at the token floor (chip " + desk["chip.h"] + "px vs floor " + desk["tokens.minChipH"] + "px)",
+    !desk[FATAL_KEY] && desk["estado.children"] === "1"
+      && /^SPAN\.chip/.test(desk["estado.child"] || "")
+      && desk["estado.textMatches"] === "true" && desk["estado.icon"] === "true"
+      && desk["estado.display"] === "inline-flex"
+      && approx(desk["chip.h"], num(desk["tokens.minChipH"]), 1.2),
+    "child=" + desk["estado.child"] + " textMatches=" + desk["estado.textMatches"] + " icon=" + desk["estado.icon"] + " display=" + desk["estado.display"] + (desk[FATAL_KEY] ? " fatal=" + desk[FATAL_KEY] : ""));
+
+  // The mobile card is a LAYOUT MODE change: the display roles swap, not a class name.
+  check("mobile card " + wt + " @640 switches layout mode: thead gone, table/tbody/tr/td all block (measured " + mob["ml.head"] + "/" + mob["ml.table"] + "/" + mob["ml.tbody"] + "/" + mob["ml.tr"] + "/" + mob["ml.td"] + ")",
+    mob["view.mobile"] === "true" && !mob[FATAL_KEY]
+      && mob["ml.head"] === "none" && mob["ml.table"] === "block" && mob["ml.tbody"] === "block"
+      && mob["ml.tr"] === "block" && mob["ml.td"] === "block",
+    "view.mobile=" + mob["view.mobile"] + (mob[FATAL_KEY] ? " fatal=" + mob[FATAL_KEY] : ""));
+
+  // The card itself: skeleton + the stated card row height (design/system.md, Densidad:
+  // fila-tarjeta movil @640). Tolerance covers cross-font-text metric drift only.
+  check("mobile card " + wt + " @640 carries the card skeleton (10px radius, 1px solid border, 12px below) at the stated 287.63px row height (card0 measured " + mob["row0.h"] + ")",
+    !mob[FATAL_KEY] && approx(mob["ml.radius"], 10, 0.5) && /^1px solid/.test(mob["ml.bw"] || "")
+      && approx(mob["ml.margin"], 12, 0.5) && approx(mob["row0.h"], 287.63, 1.5),
+    "radius=" + mob["ml.radius"] + " border=" + mob["ml.bw"] + " margin=" + mob["ml.margin"] + " card0.h=" + mob["row0.h"] + (mob[FATAL_KEY] ? " fatal=" + mob[FATAL_KEY] : ""));
+
+  // The painted estado composition in the card: label stacked ABOVE, chip flush left at
+  // its natural width — what the board paints; prose must say the same (see system.md).
+  const chipOffset = num(mob["ml.chip.left"]) - num(mob["ml.td.left"]) - num(mob["ml.td.pad"]);
+  check("mobile estado " + wt + " @640 sits " + (Number.isFinite(chipOffset) ? chipOffset.toFixed(2) : chipOffset) + "px past the cell's left padding, natural width (chip " + mob["ml.chip.w"] + " of cell " + mob["ml.td.w"] + ")",
+    !mob[FATAL_KEY] && Math.abs(chipOffset) <= 1.5 && num(mob["ml.chip.w"]) > 0 && num(mob["ml.chip.w"]) < num(mob["ml.td.w"]),
+    "td.left=" + mob["ml.td.left"] + " pad=" + mob["ml.td.pad"] + " chip.left=" + mob["ml.chip.left"]);
+
+  // Empty state: reachable on first paint (no input at all) and actually painted,
+  // against the board's own :root tokens (R3-4 lesson).
+  check("empty state " + wt + " reachable on first paint and painted: dashed --line-strong box with 10px corners, icon block --panel-2 at 34px (measured " + empty["ico.h"] + "), copy in --text/--text-2",
+    !empty[FATAL_KEY] && empty["empty.hidden"] === "false" && num(empty["empty.h"]) > 0 && num(empty["empty.w"]) > 0
+      && empty["empty.borderStyle"] === "dashed" && empty["empty.borderColor"] === empty["tok.line-strong"]
+      && approx(empty["empty.radius"], 10, 0.5)
+      && empty["ico.bg"] === empty["tok.panel-2"] && approx(empty["ico.h"], 34, 0.6)
+      && empty["h2.color"] === empty["tok.text"] && empty["p.color"] === empty["tok.text-2"],
+    "hidden=" + empty["empty.hidden"] + " border=" + empty["empty.borderStyle"] + "/" + empty["empty.borderColor"] + " ico=" + empty["ico.bg"] + "/" + empty["ico.h"] + (empty[FATAL_KEY] ? " fatal=" + empty[FATAL_KEY] : ""));
+
+  check("empty state " + wt + " carries the ratified copy ('Escribe para buscar'; 'La busqueda vacia no devuelve resultados') while both other states stay hidden",
+    !empty[FATAL_KEY] && empty["h2.text"] === "Escribe para buscar"
+      && String(empty["p.text"] || "").startsWith("La búsqueda vacía no devuelve resultados")
+      && empty["none.hidden"] === "true" && empty["results.hidden"] === "true",
+    "h2=" + JSON.stringify(empty["h2.text"]) + " p=" + JSON.stringify(String(empty["p.text"] || "").slice(0, 60)) + " none=" + empty["none.hidden"] + " results=" + empty["results.hidden"]);
+
+  // Distinct from the no-match case: the two states never show together, the no-match
+  // heading is its own ratified copy, and the state's own clear button returns to empty.
+  check("empty state " + wt + " yields to the no-match state and returns via its clear button (no-match heading measured: " + JSON.stringify(empty["none2.h2"]) + ")",
+    empty["none2.hidden"] === "false" && empty["empty2.hidden"] === "true" && empty["results2.hidden"] === "true"
+      && /^Ningún socio coincide/.test(String(empty["none2.h2"] || ""))
+      && empty["none2.h2SameAsEmpty"] === "false"
+      && empty["clear.btn"] === "true"
+      && empty["empty3.hidden"] === "false" && empty["none3.hidden"] === "true"
+      && !empty[FATAL_KEY],
+    "empty2=" + empty["empty2.hidden"] + " none2=" + empty["none2.hidden"] + " clear=" + empty["clear.btn"] + " empty3=" + empty["empty3.hidden"] + " none3=" + empty["none3.hidden"] + (empty[FATAL_KEY] ? " fatal=" + empty[FATAL_KEY] : ""));
+
+  check("no page/console error (listing pass)",
+    !desk["pageerror"] && !mob["pageerror"] && !empty["pageerror"],
+    [desk["pageerror"], mob["pageerror"], empty["pageerror"]].filter(Boolean).join("; ") || "ok");
+}
+
 // Startup sweep. The current scheme NEVER writes into the tracked directory: the
 // stamped copies live in this process's own OS-temp dir (mkdtempSync above) under a
 // per-run random name, so a concurrent run of this tool cannot own a ._checks07-*
@@ -625,6 +930,7 @@ function main() {
     checkShellInline();
     checkShellWiring();
     checkModal();
+    checkListing();
     checkLitter(swept);
     if (swept.length) console.log("NOTE  swept stamp litter from the design dir: " + swept.join(", "));
   } catch (e) {
