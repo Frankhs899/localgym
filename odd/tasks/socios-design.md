@@ -24,7 +24,7 @@ Feature document for issue #44 (alta, detalle y baja de socios: design). Route: 
 ## Tasks
 
 - **T1** — Sync `design/system.md` (prose only, S6): correct the "componentes ausentes" entry, which conflates *absent from artboard 02* with *not ratified in any artboard*, and document the read-only field state (S7) and the baja modal contract (S4/R5), marking both as stated-but-artboard-pending (S8). Route: writer. Commit: `0950508`.
-- **T2** — Define the read-only field state as a component rule with tokens already in the system, and prove it in an artboard. Route: writer. Commit: `df3cf68`.
+- **T2** — Define the read-only field state as a component rule with tokens already in the system, and prove it in an artboard. Route: writer. Commit: `df3cf68` + corrección `a157fe7`.
 - **T3** — Artboard: alta de socio, including the R9 duplicate-phone advisory that is not a field error. Route: writer. Commit: pending.
 - **T4** — Artboard: detalle y edición de socio, including the R7 read-only document variant for `recepcion`. Route: writer. Commit: pending.
 - **T5** — Artboard: modal de baja — `--scrim` backdrop, `inert` on the background content, Escape closes, focus returns to the trigger, copy says "dar de baja". Route: writer. Commit: pending.

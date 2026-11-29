@@ -126,8 +126,9 @@ suelto:
 Los 19 valores anteriores (`1 2 3 4 5 6 7 8 9 10 12 14 16 18 20 22 24 26`) no sobreviven en
 ninguna declaración de `padding`, `margin`, `gap`, `row-gap` ni `column-gap`. Lo que conserva
 su número propio es la geometría, no el ritmo: los `1px` ópticos de `th .cellmail` y de
-`.errline svg`, el `-1px` del `.sr-only`, y el `right:6px` que ancla el control "Mostrar"
-dentro del campo en `.reveal`. Mover esos valores rompe una alineación, no un sistema.
+`.errline svg`, el `-1px` del `.sr-only`, y el `right:6px` que ancla dentro del campo al
+control "Mostrar" en `.reveal` y al candado del input de solo lectura en `05-field-states.html`.
+Mover esos valores rompe una alineación, no un sistema.
 
 Un componente elige el rol, no el número: si un trabajo no entra en ningún paso, el
 componente está mal definido, no falta un paso.
@@ -264,8 +265,10 @@ Reglas heredadas del artboard; cualquier implementación nueva las respeta.
 ## Known Gaps
 
 - **Excepciones de geometría** — `th .cellmail` (nombre→email), `.errline svg`, el `-1px` del
-  `.sr-only` y el `right:6px` del `.reveal`: fuera de la escala a propósito, porque son
-  posición y no ritmo; moverlas rompe la alineación y, en la celda, saca la fila del límite.
+  `.sr-only` y el `right:6px` anclado dentro del campo — `.reveal` y el candado del input de
+  solo lectura (`05-field-states.html`), registradas en esta viñeta y en el Espaciado: fuera
+  de la escala a propósito, porque son posición y no ritmo; moverlas rompe la alineación y,
+  en la celda, saca la fila del límite.
 - **Self-hosting de tipografías:** resuelto en T9 — las tres familias viven en
   `frontend/public/fonts/` como `woff2` variable con subset latin y su `OFL.txt`, sin
   ningún request externo. Lo que sigue abierto no es la decisión sino el peso: el subset
