@@ -20,6 +20,18 @@ que lo pinta (shell, login y perfil), nunca globalmente: sobre una tarjeta clara
 - **Tipografías:** Playfair Display (display), Inter (UI), JetBrains Mono (números y meta).
   Self-hosted: `woff2` variable, subset latin, con su `OFL.txt` en `frontend/public/fonts/`
   (T9). Ningún artboard hace ya un request a Google Fonts.
+- **Shell de los artboards:** el comportamiento del shell (toggle del nav, Escape, scrim)
+  vive una sola vez en `design/design-system/shell.js` y se carga con un `<script src>`
+  clásico, nunca inlineado ni como módulo (los boards se abren por `file://`, donde los
+  módulos quedan bloqueados por CORS). Board 05 lo usa; 01, 02 y 04 conservan su copia
+  inline —la de 04 es idéntica a `shell.js`— como deuda de migración; 03 no tiene shell
+  (login, sin nav). Requisito del board que carga `shell.js`: deben existir `#menu-btn` y
+  `.scrim` —el script hace `document.querySelector('.scrim')`, el primer `.scrim` en
+  orden del documento, y llama `addEventListener` sobre ambos sin comprobar nulos, así
+  que un board sin uno de los dos lanza `Cannot read properties of null`. Consecuencia
+  para T5 (modal de baja): un velo de overlay **no** reutiliza la clase `.scrim` —según
+  orden del documento robaría el cierre del shell o perdería contra él—; se pinta con el
+  token `--scrim` pero con otra clase.
 
 ## Superficies y elevación
 
@@ -174,7 +186,13 @@ Reglas heredadas del artboard; cualquier implementación nueva las respeta.
   botones (`button:disabled`: cursor `not-allowed` en `02-neutral-signal.html:94`,
   `opacity:.45` en `02-neutral-signal.html:109`) y `opacity:.35` para los botones
   deshabilitados del paginador (`.pg:disabled`, `02-neutral-signal.html:271`), que apagan
-  menos que los botones normales al deshabilitarse— y no hay valor que leer dentro. *Solo lectura* dice **el valor se ve, no se
+  menos que los botones normales al deshabilitarse— y no hay valor que leer dentro. El
+  input deshabilitado no sale del board 02: usa el mismo `.45` del botón y su fuente es
+  board 05, estado 3 (`05-field-states.html`). Esa
+  frontera es la regla que separa los dos estados: **un campo deshabilitado no lleva valor
+  legible; si hay un valor que la persona tiene que leer, el estado es solo lectura, nunca
+  deshabilitado.** Por eso `.45` es aceptable en el input deshabilitado del board 05: su
+  caja está vacía y la opacidad reemplaza al dato. *Solo lectura* dice **el valor se ve, no se
   cambia** (R7 de issue #5: el número de documento solo lo edita un admin y no alcanza con
   ocultar el botón): para `recepcion` el campo sigue siendo un input con fondo `--panel` y
   borde `--line-strong` como cualquier otro —sin `aria-invalid` ni `--danger`—, el valor
@@ -275,7 +293,9 @@ Reglas heredadas del artboard; cualquier implementación nueva las respeta.
   latin cubre lo que el producto escribe (español), no otros alfabetos.
 - **Tema claro:** no existe ni se prevé. El sistema es oscuro único (S7).
 - **Estados no documentados:** carga/skeleton (el artboard no lo muestra). El estado
-  deshabilitado existe en board 02 con dos valores (`.45` botones, `.35` paginador) y la
+  deshabilitado existe con dos valores —`.45` botones y `.35` paginador en board 02;
+  el input deshabilitado a `.45` es board 05 estado 3, la misma regla aplicada a un
+  campo— y la
   trilogía deshabilitado / solo lectura / inválido ya tiene su board de prueba en
   `05-field-states.html` (#44): lo que resta es la sonda permanente, no el artboard ni
   la regla.
