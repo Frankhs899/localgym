@@ -6,7 +6,11 @@
 <title>Alta de socio · Sistema de gestión LocalGym</title>
 <style>
     /* Self-hosted: latin subset, SIL OFL 1.1 (frontend/public/fonts/*-OFL.txt).
-       The POS runs on a gym PC with no internet, so no font may leave the machine. */
+       The POS runs on a gym PC with no internet, so no font may leave the machine.
+       Dependencia fuera de este board: los cuatro .woff2 de frontend/public/fonts
+       (inter-latin-normal, playfair-display-latin-normal/-italic, jetbrains-mono-latin-normal).
+       Si falta uno el board NO avisa: cae en silencio a la fuente del sistema. Por eso la
+       sonda de fuentes de T6 lo verifica antes de dar por buena una captura. */
     @font-face{font-family:"Inter";font-style:normal;font-weight:400 700;font-display:swap;src:url("../../frontend/public/fonts/inter-latin-normal.woff2") format("woff2")}
     @font-face{font-family:"Playfair Display";font-style:normal;font-weight:400 900;font-display:swap;src:url("../../frontend/public/fonts/playfair-display-latin-normal.woff2") format("woff2")}
     @font-face{font-family:"Playfair Display";font-style:italic;font-weight:400 900;font-display:swap;src:url("../../frontend/public/fonts/playfair-display-latin-italic.woff2") format("woff2")}
@@ -196,8 +200,8 @@
   .seg button:first-child:focus-visible{border-radius:calc(var(--radius-control) - 1px) 0 0 calc(var(--radius-control) - 1px)}
   .seg button:last-child:focus-visible{border-radius:0 calc(var(--radius-control) - 1px) calc(var(--radius-control) - 1px) 0}
 
-  /* Foto (S3): retrato del socio, nunca el documento. El control no sugiere escanear:
-     es una elección de archivo con cara, no con documento. */
+  /* Foto (S3): geometría del bloque y encuadre del retrato.
+     La regla normativa es la anotación S3 al pie de la sección; acá no se repite. */
   .photo{display:flex;align-items:center;gap:var(--space-group);
     padding:var(--space-group);border:1px dashed var(--line-strong);border-radius:var(--radius-panel)}
   .photo .pic{
@@ -319,8 +323,9 @@
 
         <form action="#" method="post" novalidate>
 
-          <!-- S3 — Foto: retrato del socio, opcional, una por socio, reemplazable.
-               El control elige una foto de la cara; nunca sugiere escanear un documento. -->
+          <!-- S3 — Foto. El copy normativo y la prohibición del documento viven en
+               .photocopy y en la anotación S3 al pie de la sección; acá sólo se declara
+               la estructura del bloque. -->
           <section class="formblock" aria-labelledby="foto-t">
             <h2 class="block-title" id="foto-t">Foto del socio</h2>
             <p class="block-sub">Opcional · una por socio · se reemplaza cuando haga falta</p>
@@ -372,11 +377,13 @@
               <!-- R11 — mayoría de edad: error de NEGOCIO sobre la fecha, no de formato.
                    La fecha 2009-05-12 es una fecha real; lo que falla es la regla del alta.
                    Mismo campo, mismo trío de estado inválido (borde --danger + aria-invalid +
-                   role="alert"), pero otro mensaje y otra lógica que el error de formato. -->
+                   role="alert"), pero otro mensaje y otra lógica que el error de formato.
+                   Sin autocompletar: quien tipea es el staff, no el socio, así que el navegador
+                   ofrecería la fecha del operario y no la del titular. -->
               <div class="field invalid">
                 <label class="flabel" for="fnac">Fecha de nacimiento</label>
                 <input type="text" id="fnac" class="doc" value="12/05/2009" aria-invalid="true"
-                       aria-describedby="fnac-err" autocomplete="bday">
+                       aria-describedby="fnac-err" autocomplete="off">
                 <p class="errline" id="fnac-err" role="alert">
                   <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7.5v5.5M12 15.5v1"/></svg>
                   Tiene 17 años: el alta solo admite mayores de 18.
@@ -439,7 +446,7 @@
                 </div>
               </div>
             </fieldset>
-            <p class="rule">R12 — los cuatro campos son <b>obligatorios</b>, uno por superficie <b>--panel-2</b> con la obligación dicha en el <b>legend</b>: un grupo pintado por escalón, no cuatro campos vecinos con un borde flojo.</p></p>
+            <p class="rule">R12 — los cuatro campos son <b>obligatorios</b>, uno por superficie <b>--panel-2</b> con la obligación dicha en el <b>legend</b>: un grupo pintado por escalón, no cuatro campos vecinos con un borde flojo.</p>
           </section>
 
           <div class="actions">
