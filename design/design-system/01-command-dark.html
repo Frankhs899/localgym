@@ -251,7 +251,10 @@
     }
     body.nav-open .sidebar{transform:none;box-shadow:12px 0 30px rgba(0,0,0,.5)}
     .menu-btn{display:inline-block}
-    .scrim{position:fixed;inset:49px 0 0;background:rgba(4,6,9,.55);z-index:35}
+    /* Velo del nav abierto: existe como elemento porque shell.js hace
+       document.querySelector('.scrim') sin comprobar nulos. */
+    .scrim{position:fixed;inset:49px 0 0;background:rgba(4,6,9,.55);z-index:35;display:none}
+    body.nav-open .scrim{display:block}
   }
   @media (max-width: 700px){
     .topbar{padding:8px 12px}
@@ -437,8 +440,15 @@
       </div>
     </main>
   </div>
+
+  <!-- Velo del nav abierto; los overlays propios (no hay aún) no deben reutilizar
+       la clase .scrim: el shell la resuelve como el primer .scrim del documento. -->
+  <div class="scrim" aria-hidden="true"></div>
 </div>
 
+<!-- El comportamiento del shell (toggle del nav, Escape, scrim) vive en
+     design/design-system/shell.js; cargarlo aquí y nunca inlinearlo. -->
+<script src="shell.js"></script>
 <script>
 (function(){
   'use strict';
@@ -622,24 +632,20 @@
     var b=e.target.closest('[data-go]'); if(!b||b.disabled) return;
     st.page=parseInt(b.dataset.go,10); render();
   });
-  /* mobile menu */
+  /* mobile menu: el toggle, aria-expanded, Escape (con foco de vuelta al botón) y el
+     cierre por scrim viven en shell.js, cargado antes de este script. Lo que queda
+     aquí es lo que este board agrega sobre el shell compartido: enfocar el primer
+     enlace del nav cuando el toggle compartido lo abre (shell.js registró su
+     listener antes, así que el estado ya está abierto) y cerrar por click fuera del
+     sidebar y del botón, a través del propio control para que shell.js mantenga
+     aria-expanded sincronizado (la misma ruta que usa el modal del board 07). */
   var mb=$('#menu-btn');
   mb.addEventListener('click',function(){
-    var open=document.body.classList.toggle('nav-open');
-    mb.setAttribute('aria-expanded',open?'true':'false');
-    if(open){ var a=$('#navlist a'); if(a) a.focus(); }
+    if(document.body.classList.contains('nav-open')){ var a=$('#navlist a'); if(a) a.focus(); }
   });
   document.addEventListener('click',function(e){
     if(document.body.classList.contains('nav-open') && !e.target.closest('#sidebar') && !e.target.closest('#menu-btn')){
-      document.body.classList.remove('nav-open');
-      mb.setAttribute('aria-expanded','false');
-    }
-  });
-  document.addEventListener('keydown',function(e){
-    if(e.key==='Escape' && document.body.classList.contains('nav-open')){
-      document.body.classList.remove('nav-open');
-      mb.setAttribute('aria-expanded','false');
-      mb.focus();
+      document.getElementById('menu-btn').click();
     }
   });
 
