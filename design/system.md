@@ -48,7 +48,7 @@ Cuatro niveles, cada uno con un trabajo. No se inventan niveles intermedios.
 |---|---|---|---|
 | `--text` | `#F3F5F7` | primario: nombres, valores de celda, títulos, botones | `design/design-system/02-neutral-signal.html` |
 | `--text-2` | `#C6CBD4` | datos secundarios y controles quietos: email del socio, tipo de documento, rol, cerrar sesión, segmentos inactivos, copia del estado vacío | `design/design-system/02-neutral-signal.html` |
-| `--muted` | `#A0A6AF` | etiquetas y metadatos únicamente: `th`, labels de campo, contadores, pistas, paginador | `design/design-system/02-neutral-signal.html` |
+| `--muted` | `#A0A6AF` | etiquetas y metadatos únicamente: `th`, labels de campo, contadores, pistas, paginador; única excepción ratificada: el candado del input de solo lectura (`05-field-states.html`) | `design/design-system/02-neutral-signal.html` |
 | `--faint` | `#7C828D` | solo lo que no es contenido: placeholder | `design/design-system/02-neutral-signal.html` |
 
 Contraste medido (AA exige 4.5:1 para texto normal): `--text` 17.04:1 sobre `--panel`,
@@ -126,8 +126,9 @@ suelto:
 Los 19 valores anteriores (`1 2 3 4 5 6 7 8 9 10 12 14 16 18 20 22 24 26`) no sobreviven en
 ninguna declaración de `padding`, `margin`, `gap`, `row-gap` ni `column-gap`. Lo que conserva
 su número propio es la geometría, no el ritmo: los `1px` ópticos de `th .cellmail` y de
-`.errline svg`, el `-1px` del `.sr-only`, y el `right:6px` que ancla el control "Mostrar"
-dentro del campo en `.reveal`. Mover esos valores rompe una alineación, no un sistema.
+`.errline svg`, el `-1px` del `.sr-only`, y el `right:6px` que ancla dentro del campo al
+control "Mostrar" en `.reveal` y al candado del input de solo lectura en `05-field-states.html`.
+Mover esos valores rompe una alineación, no un sistema.
 
 Un componente elige el rol, no el número: si un trabajo no entra en ningún paso, el
 componente está mal definido, no falta un paso.
@@ -154,7 +155,7 @@ Reglas heredadas del artboard; cualquier implementación nueva las respeta.
 - **Botón primario** — relleno `--accent`, tinta `--accent-ink`, `--radius-control`, alto
   mínimo 36px, peso 600. Es el único relleno sólido de lima permitido por vista. Hover
   `--accent-hover`; deshabilitado `opacity:.45` (solo para la acción que no aplica; el
-  estado de solo lectura es otro, ver arriba).
+  estado de solo lectura es otro, ver abajo).
 - **Botón fantasma** — transparente, borde `--line-strong`, texto `--text`. Hover
   `--panel-2`.
 - **Chip de estado** — `--radius-pill`, borde y fondo semánticos (`--ok-*` / `--off-*`),
@@ -167,8 +168,8 @@ Reglas heredadas del artboard; cualquier implementación nueva las respeta.
   `outline-color` medido seguía leyéndose `--accent`. Estado inválido: borde `--danger`,
   `aria-invalid` en el control y `aria-describedby` apuntando al nodo `role="alert"` de ese
   campo; los tres cambian juntos o el estado miente.
-- **Deshabilitado y solo lectura — dos estados, no variaciones del mismo gris; declarados,
-  pendientes de artboard (#44).** *Deshabilitado* dice **la acción no aplica**: el control
+- **Deshabilitado y solo lectura — dos estados, no variaciones del mismo gris.**
+  *Deshabilitado* dice **la acción no aplica**: el control
   se queda como lo muestra el board 02 hoy —dos valores, no uno: `opacity:.45` para los
   botones (`button:disabled`: cursor `not-allowed` en `02-neutral-signal.html:94`,
   `opacity:.45` en `02-neutral-signal.html:109`) y `opacity:.35` para los botones
@@ -181,11 +182,22 @@ Reglas heredadas del artboard; cualquier implementación nueva las respeta.
   fila; 11.44:1 contra `--panel`, AA completo) y el campo sigue siendo alcanzable con Tab,
   con su anillo de foco `--accent`, porque quien debe leerlo tiene que encontrarlo. Nunca
   `opacity:.45` para un valor que la persona tiene que leer: a 45% el valor cae del AA y se
-  lee como deshabilitado, que no es lo que pasa. Lo que hoy no da este documento es
-  la **marca visual estática** que distinga un input de solo lectura de uno editable: el
-  atributo solo no se ve, y no hay token ni hex que la lleve sin inventar. La marca se
-  define y se mide en el artboard de detalle y edición de socio (T4 de #44); acá queda
-  declarado el contrato, no el píxel.
+  lee como deshabilitado, que no es lo que pasa. La **marca visual estática** que distingue
+  un input de solo lectura de uno editable está ratificada en el board de estados de campo
+  `05-field-states.html` (#44): un candado pintado en `--muted` (7.60:1 sobre `--panel`),
+  anclado `right:6px` —la misma excepción de geometría ya registrada para el control de
+  revelar—, con la caja del glifo tomada de `--fs-meta` (12px hoy), el paso que ya ancla al
+  control de revelar. El campo reserva en su padding derecho el ancho del glifo con un
+  `calc()` de tokens —`--fs-meta` de glifo + `--space-tight` de aire + el `6px` de anclaje
+  hoy— y la reserva se **re-mide** cuando cambia el glifo o la tipografía, igual que la del
+  control de revelar. El significado lo lleva el markup, no el dibujo: el control lleva
+  `readonly` y `aria-readonly="true"`, y la explicación va por `aria-describedby` siguiendo
+  R7 de issue #5 — para `recepcion` el campo es visible pero no editable, "el documento lo
+  edita un administrador", nunca oculto. El fondo, el borde, el valor y el foco quedan tal
+  como los declara la regla del Input: sin `--danger`, sin `aria-invalid`, nunca `opacity`.
+  Ese mismo board muestra los tres estados de campo —deshabilitado, solo lectura e
+  inválido—, así que el contrato de este punto ya tiene artboard; la sonda runnable de
+  estos estados queda para T6 de #44.
 - **Modal de baja — declarado, pendiente de artboard (#44).** Baja es un cambio de estado
   (`inactivo`), no una eliminación (R5 de issue #5): no existe `DELETE`, entonces la copia
   dice **"dar de baja"** y nunca "eliminar" ni "delete". El velo de fondo es `--scrim`, la
@@ -203,7 +215,9 @@ Reglas heredadas del artboard; cualquier implementación nueva las respeta.
   reserva el ancho del control con un `calc()` de tokens en su padding derecho —84px hoy— para
   que el texto tipeado nunca pase por debajo; como ese ancho depende de la etiqueta (61.5px en
   "Mostrar" y 58.8px en "Ocultar" a `--fs-meta`), la reserva se **re-mide** cuando cambian la
-  etiqueta, la tipografía o el control.
+  etiqueta, la tipografía o el control. La regla es una sola y la comparte el candado del
+  input de solo lectura: cualquier campo que ancle un control quieto a la derecha reserva
+  su ancho con `calc()` de tokens y la re-mide (ver *Deshabilitado y solo lectura*).
 - **Segmentado** — contenedor `--radius-control` con borde `--line-strong`; el botón
   presionado usa `--accent-soft` + texto `--accent`; el foco interno se ancla con
   `outline-offset:-2px` y conserva el radio derivado.
@@ -251,17 +265,20 @@ Reglas heredadas del artboard; cualquier implementación nueva las respeta.
 ## Known Gaps
 
 - **Excepciones de geometría** — `th .cellmail` (nombre→email), `.errline svg`, el `-1px` del
-  `.sr-only` y el `right:6px` del `.reveal`: fuera de la escala a propósito, porque son
-  posición y no ritmo; moverlas rompe la alineación y, en la celda, saca la fila del límite.
+  `.sr-only` y el `right:6px` anclado dentro del campo — `.reveal` y el candado del input de
+  solo lectura (`05-field-states.html`), registradas en esta viñeta y en el Espaciado: fuera
+  de la escala a propósito, porque son posición y no ritmo; moverlas rompe la alineación y,
+  en la celda, saca la fila del límite.
 - **Self-hosting de tipografías:** resuelto en T9 — las tres familias viven en
   `frontend/public/fonts/` como `woff2` variable con subset latin y su `OFL.txt`, sin
   ningún request externo. Lo que sigue abierto no es la decisión sino el peso: el subset
   latin cubre lo que el producto escribe (español), no otros alfabetos.
 - **Tema claro:** no existe ni se prevé. El sistema es oscuro único (S7).
 - **Estados no documentados:** carga/skeleton (el artboard no lo muestra). El estado
-  deshabilitado existe en board 02 con dos valores (`.45` botones, `.35` paginador) y su
-  contrato quedó declarado arriba con su separación del de solo lectura: la falta es de
-  artboard y sonda, no de regla.
+  deshabilitado existe en board 02 con dos valores (`.45` botones, `.35` paginador) y la
+  trilogía deshabilitado / solo lectura / inválido ya tiene su board de prueba en
+  `05-field-states.html` (#44): lo que resta es la sonda permanente, no el artboard ni
+  la regla.
 - **Densidad:** medidas a 1440 (fila 52.8px) y tablet (57.09px); no se midió a 1920 ni en
   pantalla de recepción real.
 - **Drawer del nav fuera de pantalla pero vivo:** en tablet y móvil el sidebar se esconde con
