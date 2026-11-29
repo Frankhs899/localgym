@@ -23,8 +23,12 @@ que lo pinta (shell, login y perfil), nunca globalmente: sobre una tarjeta clara
 - **Shell de los artboards:** el comportamiento del shell (toggle del nav, Escape, scrim)
   vive una sola vez en `design/design-system/shell.js` y se carga con un `<script src>`
   clásico, nunca inlineado ni como módulo (los boards se abren por `file://`, donde los
-  módulos quedan bloqueados por CORS). Boards 05, 06 y 07 lo usan; 01, 02 y 04 conservan su copia
-  inline —la de 04 es idéntica a `shell.js`— como deuda de migración; 03 no tiene shell
+  módulos quedan bloqueados por CORS). Todos los boards con shell lo cargan así — 01,
+  02, 04, 05, 06 y 07 (la copia inline es deuda cerrada: la sonda `07-checks.mjs` falla si
+  algún board la vuelve a inlinear o si el nav de 01/02/04 amanece sin cablear). Lo que 01 y
+  02 conservan como propio —foco en el primer enlace del nav al abrir, y cierre por click
+  fuera del sidebar— actúa sobre el mismo estado del shell a través de su propio control,
+  sin redefinir toggle, Escape ni scrim. 03 no tiene shell
   (login, sin nav). Requisito del board que carga `shell.js`: deben existir `#menu-btn` y
   `.scrim` —el script hace `document.querySelector('.scrim')`, el primer `.scrim` en
   orden del documento, y llama `addEventListener` sobre ambos sin comprobar nulos, así
@@ -161,6 +165,12 @@ versionada para que el número se reproduzca en lugar de creerle a la sesión qu
 | `.btn-sm` (acción de fila) | `27.39px` | `25.39px` | bajo 36px a propósito: es la densidad de la tabla |
 | overflow horizontal | ninguno | ninguno | ninguno en 1440 / 768 / 500 |
 
+La sonda permanente `node design/design-system/07-checks.mjs` re-mide por corrida lo que
+esta tabla declara en el listado (#44 T6): fila 52.8px, chip de estado como bloque propio,
+modo de tarjeta móvil y la pareja de estados vacíos de board 02. Cada chequeo falla si el
+board deja de pintar el comportamiento: la prueba está en la regla, no en la prosa de
+esta tabla.
+
 ## Componentes
 
 Reglas heredadas del artboard; cualquier implementación nueva las respeta.
@@ -274,16 +284,29 @@ Reglas heredadas del artboard; cualquier implementación nueva las respeta.
 - **Segmentado** — contenedor `--radius-control` con borde `--line-strong`; el botón
   presionado usa `--accent-soft` + texto `--accent`; el foco interno se ancla con
   `outline-offset:-2px` y conserva el radio derivado.
-- **Fila de tabla** — separador inferior `--line`, hover `--panel`, alto ~51px a 14px.
-  El nombre va `--text` peso 600 y el email como segunda línea en `--text-2` (nunca
-  `--muted`: el email es un dato). En móvil la fila se vuelve tarjeta con etiqueta encima
-  del valor, salvo el estado, que queda etiqueta a la izquierda y chip a la derecha.
+- **Fila de tabla y tarjeta móvil** — separador inferior `--line`, hover `--panel`, alto
+  de fila `52.8px` a 1440 (medido; la sonda `design/design-system/07-checks.mjs` lo pina
+  con ±1px y lo dice en su nombre). El nombre va `--text` peso 600 y el email como segunda
+  línea en `--text-2` (nunca `--muted`: el email es un dato). En móvil la fila se vuelve
+  tarjeta por un cambio de modo de layout, no de clase: a ≤700px `thead` desaparece y
+  `table/tbody/tr/td` pasan a bloque; la tarjeta lleva borde `--line`, radio
+  `--radius-panel`, 12px bajo cada una y un alto que es el de su contenido (287.63px a
+  640 con la tarjeta poblada; no es un mínimo). Las etiquetas van encima del valor
+  (solo el email queda como segunda línea del nombre) y el estado lleva su etiqueta
+  encima con la chip flush-left a su ancho natural — no label a la izquierda y chip a la
+  derecha, que es como se pintó antes de medir.
+  La sonda pina el modo (display computado de los cinco roles), el esqueleto y esa
+  composición del estado en `07-checks.mjs @640`.
 - **Ítem del nav** — alto de línea con padding `var(--space-inset)` (8 px uniforme), `--radius-control`; hover
   `--panel` (un escalón, no un blanco translúcido); ítem activo sobre `--surface-invert`
   con tinta `--accent-ink`.
 - **Estado vacío** — panel `--radius-panel` con borde `1px dashed --line-strong`, icono en
   un bloque `--panel-2` de 34px y copia en `--text-2`. La copia dice la regla aplicada, no
-  "no hay datos".
+  "no hay datos". Board 02 ratifica los dos casos y son distintos: **búsqueda vacía**
+  («Escribe para buscar…», pintado en el arranque sin término; R13) y **sin
+  coincidencias** («Ningún socio coincide…», con «Limpiar búsqueda y filtros» que
+  devuelve al vacío); cada uno en su propio bloque y nunca co-pintados. La sonda mide
+  los dos y el retorno en `07-checks.mjs`.
 - **Foco (global)** — `outline: 2px solid var(--accent)` con `offset: 2px`. Nunca mutar el
   radio del control desde la regla de foco: el outline sigue el radio propio del elemento.
 - **Paginador** — botones que heredan `--font-mono` y `--fs-meta` del bloque contenedor
@@ -335,8 +358,10 @@ Reglas heredadas del artboard; cualquier implementación nueva las respeta.
   trilogía deshabilitado / solo lectura / inválido ya tiene su board de prueba en
   `05-field-states.html` (#44): lo que resta es la sonda permanente, no el artboard ni
   la regla.
-- **Densidad:** medidas a 1440 (fila 52.8px) y tablet (57.09px); no se midió a 1920 ni en
-  pantalla de recepción real.
+- **Densidad:** medidas a 1440 (fila 52.8px, la cifra que la sonda `07-checks.mjs`
+  re-mide por corrida) y tablet (57.09px); no se midió a 1920 ni en pantalla de recepción
+  real. La fila-tarjeta móvil vale porque es lo que pintó board 02 (`07-checks.mjs`
+  @640: 287.63px, número de contenido), no un mínimo ratificado.
 - **Drawer del nav fuera de pantalla pero vivo:** en tablet y móvil el sidebar se esconde con
   `translateX(-105%)` y sigue en el árbol de foco y de accesibilidad. El artboard solo devuelve
   el foco con Escape; la implementación real necesita `inert` (o `display:none`) sobre el
