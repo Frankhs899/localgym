@@ -30,6 +30,13 @@
       "tradeoff": "El permiso del documento se ve en el diseño: el costo es que las dos variantes comparten la lámina y el panel del profesor convive con el shell del administrador",
       "width": 1440,
       "height": 900
+    },
+    {
+      "file": "05-field-states.html",
+      "title": "Estados de campo: editable, solo lectura, deshabilitado e inválido",
+      "tradeoff": "El candado separa solo lectura de deshabilitado sin segunda croma ni opacidades nuevas, al costo de que la restricción vive en el markup (readonly + aria-readonly): un candado dibujado sin el atributo miente igual que el atributo sin la marca",
+      "width": 1440,
+      "height": 900
     }
   ]
 }
