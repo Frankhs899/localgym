@@ -48,7 +48,7 @@ Cuatro niveles, cada uno con un trabajo. No se inventan niveles intermedios.
 |---|---|---|---|
 | `--text` | `#F3F5F7` | primario: nombres, valores de celda, títulos, botones | `design/design-system/02-neutral-signal.html` |
 | `--text-2` | `#C6CBD4` | datos secundarios y controles quietos: email del socio, tipo de documento, rol, cerrar sesión, segmentos inactivos, copia del estado vacío | `design/design-system/02-neutral-signal.html` |
-| `--muted` | `#A0A6AF` | etiquetas y metadatos únicamente: `th`, labels de campo, contadores, pistas, paginador | `design/design-system/02-neutral-signal.html` |
+| `--muted` | `#A0A6AF` | etiquetas y metadatos únicamente: `th`, labels de campo, contadores, pistas, paginador; única excepción ratificada: el candado del input de solo lectura (`05-field-states.html`) | `design/design-system/02-neutral-signal.html` |
 | `--faint` | `#7C828D` | solo lo que no es contenido: placeholder | `design/design-system/02-neutral-signal.html` |
 
 Contraste medido (AA exige 4.5:1 para texto normal): `--text` 17.04:1 sobre `--panel`,
@@ -154,7 +154,7 @@ Reglas heredadas del artboard; cualquier implementación nueva las respeta.
 - **Botón primario** — relleno `--accent`, tinta `--accent-ink`, `--radius-control`, alto
   mínimo 36px, peso 600. Es el único relleno sólido de lima permitido por vista. Hover
   `--accent-hover`; deshabilitado `opacity:.45` (solo para la acción que no aplica; el
-  estado de solo lectura es otro, ver arriba).
+  estado de solo lectura es otro, ver abajo).
 - **Botón fantasma** — transparente, borde `--line-strong`, texto `--text`. Hover
   `--panel-2`.
 - **Chip de estado** — `--radius-pill`, borde y fondo semánticos (`--ok-*` / `--off-*`),
@@ -194,8 +194,9 @@ Reglas heredadas del artboard; cualquier implementación nueva las respeta.
   R7 de issue #5 — para `recepcion` el campo es visible pero no editable, "el documento lo
   edita un administrador", nunca oculto. El fondo, el borde, el valor y el foco quedan tal
   como los declara la regla del Input: sin `--danger`, sin `aria-invalid`, nunca `opacity`.
-  Ese mismo board prueba los tres estados de campo —deshabilitado, solo lectura e
-  inválido—, así que el contrato de este punto ya tiene artboard.
+  Ese mismo board muestra los tres estados de campo —deshabilitado, solo lectura e
+  inválido—, así que el contrato de este punto ya tiene artboard; la sonda runnable de
+  estos estados queda para T6 de #44.
 - **Modal de baja — declarado, pendiente de artboard (#44).** Baja es un cambio de estado
   (`inactivo`), no una eliminación (R5 de issue #5): no existe `DELETE`, entonces la copia
   dice **"dar de baja"** y nunca "eliminar" ni "delete". El velo de fondo es `--scrim`, la

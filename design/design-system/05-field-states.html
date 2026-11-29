@@ -137,7 +137,10 @@
   /* El campo es literal la regla del Input del sistema: fondo --panel, borde
      --line-strong, --radius-control, 36px con line-height:16px, foco --accent.
      El número de documento es dato monoespaciado con tabular-nums. */
-  .docfield{position:relative}
+  /* .docwrap es el envoltorio de solo el input: análogo al .passwrap del login, que
+     también contiene únicamente al control. El candado se centra contra el input de
+     36px, no contra el bloque label+input. */
+  .docwrap{position:relative}
   .docfield input{
     width:100%;min-height:36px;padding:var(--space-inset) var(--space-stack);
     font-family:var(--font-mono);font-variant-numeric:tabular-nums;
@@ -272,12 +275,14 @@
           <p class="caption" id="cap-readonly">Solo lectura (candado)</p>
           <div class="docfield readonly">
             <label class="statelabel" for="doc-readonly">Documento del socio</label>
-            <input type="text" id="doc-readonly" class="doc" value="30.123.456" readonly
-                   aria-readonly="true" aria-describedby="doc-readonly-expl" autocomplete="off" inputmode="numeric">
-            <svg class="lock" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
-              <rect x="5" y="11" width="14" height="9" rx="1.5"/>
-              <path d="M8.5 11V8a3.5 3.5 0 0 1 7 0V11"/>
-            </svg>
+            <div class="docwrap">
+              <input type="text" id="doc-readonly" class="doc" value="30.123.456" readonly
+                     aria-readonly="true" aria-describedby="doc-readonly-expl" autocomplete="off" inputmode="numeric">
+              <svg class="lock" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                <rect x="5" y="11" width="14" height="9" rx="1.5"/>
+                <path d="M8.5 11V8a3.5 3.5 0 0 1 7 0V11"/>
+              </svg>
+            </div>
           </div>
           <p class="nota" id="doc-readonly-expl" role="note">El documento lo edita un administrador; tu rol lo ve pero no lo modifica.</p>
           <!-- Medido: valor --text-2 11.44:1 sobre --panel; candado --muted 7.60:1;
