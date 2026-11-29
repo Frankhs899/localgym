@@ -247,6 +247,30 @@
   .nota{margin:var(--space-tight) 0 0;font-size:var(--fs-meta);color:var(--text-2)}
   .actions{display:flex;gap:var(--space-stack);align-items:center;margin:var(--space-group) 0 0}
 
+  /* --- Modal de baja (T5) --- */
+  /* El velo usa el token --scrim con una clase PROPIA: .scrim es del nav del shell
+     (shell.js hace document.querySelector('.scrim')), y una overlay que la reutilizase
+     robaría o perdería ese cierre según orden del documento. */
+  .baja-scrim{position:fixed;inset:0;z-index:45;display:grid;place-items:center;background:var(--scrim)}
+  .baja-scrim[hidden]{display:none}
+  .dialog{
+    width:min(420px,calc(100% - var(--space-section)));
+    padding:var(--space-group);background:var(--panel);
+    border:1px solid var(--line-strong);border-radius:var(--radius-panel);
+  }
+  .dlg-title{margin:0 0 var(--space-stack);font-family:var(--font-display);font-size:var(--fs-head);font-weight:600;color:var(--text)}
+  .dlg-copy{margin:0 0 var(--space-group);font-size:var(--fs-body);color:var(--text-2)}
+  .dlg-actions{display:flex;gap:var(--space-stack);justify-content:flex-end}
+  /* Láminas de estado (los dos cuadros estáticos): el velo absoluto vive dentro del
+     stage; el dialog real está al final del body, fuera de .shell, para que inert
+     sobre ese nodo no lo alcance. */
+  .stage{position:relative;min-height:300px;margin:var(--space-group) 0 0;overflow:hidden;border-radius:var(--radius-panel)}
+  .stage .baja-scrim{position:absolute;z-index:1}
+  /* Foco pintado para la lámina estática de la decisión destructiva: el mismo dibujo
+     que la regla de foco global (:focus-visible) da; un board estático no recibe
+     foco real, así que la lámina lo pinta para poder mostrar el estado. */
+  .is-focus{outline:2px solid var(--accent);outline-offset:2px}
+
   /* --- Responsive (reglas del shell) --- */
   @media (max-width: 900px){
     .sidebar{
@@ -314,7 +338,7 @@
 
     <main class="main">
 
-      <p class="boardnote">Una lámina, el mismo registro en tres estados: ficha de lectura, edición (administración) y el documento de solo lectura que ve recepción. El modal de baja es artboard propio (T5 de #44): acá se pinta solo su gatillo.</p>
+      <p class="boardnote">Una lámina, el mismo registro en tres estados: ficha de lectura, edición (administración) y el documento de solo lectura que ve recepción. El modal de baja se ratifica en esta misma lámina (T5 de #44), al final.</p>
 
       <div class="page">
 
@@ -366,12 +390,13 @@
 
           <div class="actions">
             <button type="button" class="btn btn-primary">Editar datos</button>
-            <!-- R5 — baja = inactivo, nunca DELETE: la copia dice «dar de baja». El gatillo
-                 apunta al modal propio de T5 (scrim --scrim, inert, Escape, foco al gatillo):
-                 su superficie y su interior los ratifica ese artboard, no este. -->
-            <button type="button" class="btn btn-baja">Dar de baja</button>
+            <!-- R5 — baja = inactivo, nunca DELETE: la copia dice «dar de baja». Este
+                 gatillo abre el modal de baja de esta misma lámina (al final del body,
+                 fuera del shell); su regla está consolidada en system.md («Modal de
+                 baja») y no se repite por estado. -->
+            <button type="button" class="btn btn-baja" id="baja-trigger" aria-haspopup="dialog">Dar de baja</button>
           </div>
-          <p class="rule">R5 — el gatillo dice <b>dar de baja</b>, nunca eliminar, con <b>--danger</b> en texto y borde; el modal que lo abre se ratifica en T5. Editar datos pasa al panel de abajo.</p>
+          <p class="rule">R5 — el gatillo dice <b>dar de baja</b>, nunca eliminar, con <b>--danger</b> en texto y borde; el modal que abre vive al final de esta lámina. Editar datos pasa al panel de abajo.</p>
         </section>
 
         <!-- Estado 2 · edición (administración). Mismo registro, campos de siempre. -->
@@ -483,6 +508,49 @@
           <p class="rule">R7 — <b>se ve, no se cambia</b>: candado <b>--muted</b> anclado <b>right:6px</b>, valor <b>--text-2</b> con fondo y foco de siempre, <b>readonly + aria-readonly</b> y la explicación por <b>aria-describedby</b>. Nunca oculto el campo (el staff debe verlo) y nunca <b>disabled</b> ni <b>opacity</b>: un valor que hay que leer conserva contraste AA.</p>
         </section>
 
+        <!-- T5 · Modal de baja. La regla vive en system.md («Modal de baja»), una sola
+             copia; esta sección pinta los estados que la ventana necesita. El dialog
+             real —el que abre el gatillo de la ficha— está al final del body, fuera
+             del shell: los dos stages de abajo son pintura estática del estado. -->
+        <section class="panel" aria-labelledby="modal-t">
+          <h2 class="panel-title" id="modal-t">Modal de baja</h2>
+          <p class="panel-sub">Los estados de la ventana que abre el gatillo «Dar de baja»: cerrado, abierto y decisión destructiva.</p>
+
+          <p class="rule"><b>Cerrado</b> — no pinta nada propio: el velo real lleva <b>hidden</b>, el fondo queda activo y la única huella es el gatillo de la ficha.</p>
+
+          <!-- Estado abierto: velo --scrim en clase propia (.baja-scrim; la clase .scrim
+               es del nav del shell y este velo no la reutiliza) y el dialog centrado. -->
+          <div class="stage">
+            <div class="baja-scrim">
+              <div class="dialog">
+                <h3 class="dlg-title">¿Dar de baja a Juana Pinzón Ardila?</h3>
+                <p class="dlg-copy">El socio pasa a inactivo y sale del listado de activos. La foto y sus datos se conservan; puede volverse a activar desde esta misma ficha.</p>
+                <div class="dlg-actions">
+                  <button type="button" class="btn btn-ghost">Cancelar</button>
+                  <button type="button" class="btn btn-baja">Dar de baja</button>
+                </div>
+              </div>
+            </div>
+          </div>
+          <p class="rule"><b>Abierto</b> — velo <b>--scrim</b> en <b>.baja-scrim</b>, el fondo a <b>inert</b> (no es <b>aria-hidden</b>: el markup no miente, lo inalcanzable queda inerte) y foco inicial en <b>Cancelar</b>, la acción segura: Enter solo nunca da de baja. <b>Escape</b> cierra y el foco vuelve al gatillo.</p>
+
+          <!-- Estado decisión destructiva: el anillo del confirm se pinta (.is-focus,
+               el mismo dibujo que :focus-visible); un board estático no recibe foco. -->
+          <div class="stage">
+            <div class="baja-scrim">
+              <div class="dialog">
+                <h3 class="dlg-title">¿Dar de baja a Juana Pinzón Ardila?</h3>
+                <p class="dlg-copy">El socio pasa a inactivo y sale del listado de activos. La foto y sus datos se conservan; puede volverse a activar desde esta misma ficha.</p>
+                <div class="dlg-actions">
+                  <button type="button" class="btn btn-ghost">Cancelar</button>
+                  <button type="button" class="btn btn-baja is-focus">Dar de baja</button>
+                </div>
+              </div>
+            </div>
+          </div>
+          <p class="rule"><b>Decisión destructiva</b> — a un Tab del foco inicial, el confirm pinta <b>--danger</b> en texto y borde con el anillo de foco visible: se alcanza y se ve sin mouse. Confirmar no destruye nada en la ventana: la baja se aplica al confirmarla, después de ella.</p>
+        </section>
+
       </div>
     </main>
   </div>
@@ -490,7 +558,55 @@
   <div class="scrim" aria-hidden="true"></div>
 </div>
 
+<!-- Modal de baja (T5): el dialog real, fuera de .shell. Mientras está abierto ese
+     nodo va a inert y el foco no puede salir de la ventana; el velo lleva su clase
+     propia (la .scrim del shell sigue resolviendo el nav) y el confirm es la
+     confirmación, no el lugar que aplica la baja. -->
+<div class="baja-scrim" id="baja-scrim" hidden>
+  <div class="dialog" role="dialog" aria-modal="true" aria-labelledby="baja-dlg-t" aria-describedby="baja-dlg-txt">
+    <h2 class="dlg-title" id="baja-dlg-t">¿Dar de baja a Juana Pinzón Ardila?</h2>
+    <p class="dlg-copy" id="baja-dlg-txt">El socio pasa a inactivo y sale del listado de activos. La foto y sus datos se conservan; puede volverse a activar desde esta misma ficha.</p>
+    <div class="dlg-actions">
+      <button type="button" class="btn btn-ghost" id="baja-cancel">Cancelar</button>
+      <button type="button" class="btn btn-baja" id="baja-confirm">Dar de baja</button>
+    </div>
+  </div>
+</div>
+
 <script src="shell.js"></script>
+<script>
+/* Comportamiento del modal de baja: componente de este board, no del shell (que
+   vive en shell.js y no lo toco). Lo abre el gatillo de la ficha; cierran Cancelar,
+   el confirm y Escape, siempre con foco de vuelta en el gatillo. */
+(function(){
+  'use strict';
+  var trigger=document.getElementById('baja-trigger');
+  var scrim=document.getElementById('baja-scrim');
+  var shellEl=document.querySelector('.shell');
+  function open(){
+    if(document.body.classList.contains('nav-open')){
+      /* Cerrar el nav con su propio control: shell.js sincroniza aria-expanded. */
+      document.getElementById('menu-btn').click();
+    }
+    scrim.hidden=false;
+    shellEl.inert=true; /* nada del fondo queda alcanzable */
+    document.getElementById('baja-cancel').focus();
+  }
+  function close(){
+    scrim.hidden=true;
+    shellEl.inert=false;
+    trigger.focus(); /* el foco vuelve a quien abrió */
+  }
+  trigger.addEventListener('click',open);
+  document.getElementById('baja-cancel').addEventListener('click',close);
+  /* El modal confirma: el click no destruye nada acá — en la app confirmar aplica
+     la baja y vuelve a la ficha; la lámina queda como está. */
+  document.getElementById('baja-confirm').addEventListener('click',close);
+  document.addEventListener('keydown',function(e){
+    if(e.key==='Escape' && !scrim.hidden){ close(); }
+  });
+})();
+</script>
 
 </body>
 </html>

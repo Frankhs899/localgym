@@ -43,7 +43,7 @@
 
 import {
   readFileSync, writeFileSync, unlinkSync, existsSync,
-  mkdtempSync, rmSync, readdirSync,
+  mkdtempSync, rmSync, statSync, readdirSync,
 } from "node:fs";
 import { createHash, randomBytes } from "node:crypto";
 import { execFileSync } from "node:child_process";
@@ -218,6 +218,71 @@ const LOGIN_INJECT = `<script>
 })();
 </script>`;
 
+// Injected for the baja modal (T5): a full open / inert / Escape / confirm scenario.
+// The veil must NOT carry the shell's class: .scrim belongs to the nav overlay that
+// shell.js resolves via document.querySelector('.scrim'); a class check on the token
+// (classList.contains, never a substring test) pins that separation.
+const MODAL_INJECT = `<script>
+(function(){
+  var res=[];
+  var out=document.createElement('pre');
+  out.id='checksout';
+  function flush(){out.textContent=JSON.stringify(res);}
+  function push(k,v){res.push([k,String(v)]);flush();}
+  window.addEventListener('error',function(ev){push('pageerror',String(ev.message));});
+  function txt(el){return el?el.textContent.replace(/\\s+/g,' ').trim():'';}
+  try{
+    var trigger=document.getElementById('baja-trigger');
+    var scrim=document.getElementById('baja-scrim');
+    var shellEl=document.querySelector('.shell');
+    if(!trigger||!scrim||!shellEl){throw new Error('missing #baja-trigger, #baja-scrim or .shell');}
+    var dv=scrim.querySelector('div.dialog');
+    if(!dv){throw new Error('missing .dialog inside #baja-scrim');}
+    push('scrim.hasClass',scrim.classList.contains('scrim'));
+    push('live.count',document.querySelectorAll('.baja-scrim').length-document.querySelectorAll('.stage .baja-scrim').length);
+    var navScrim=document.querySelector('.scrim');
+    push('navScrim.exists',!!navScrim);
+    push('navScrim.isModal',navScrim===scrim);
+    push('trigger.button',trigger.tagName==='BUTTON');
+    push('init.hidden',scrim.hidden);
+    push('states.stages',document.querySelectorAll('.stage').length);
+    push('states.staticOpen',!!document.querySelector('.stage .baja-scrim:not([hidden])'));
+    push('states.isFocus',!!document.querySelector('.is-focus'));
+    push('dlg.role',dv.getAttribute('role'));
+    push('dlg.modal',dv.getAttribute('aria-modal'));
+    var lab=dv.getAttribute('aria-labelledby');
+    var head=document.getElementById(lab);
+    push('dlg.title',head?txt(head):'');
+    push('dlg.copy',txt(dv));
+    var sec=document.getElementById('modal-t');
+    sec=sec?sec.closest('section'):null;
+    if(!sec){throw new Error('missing modal section (#modal-t)');}
+    var stages=sec.querySelectorAll('.stage .dialog');
+    push('copy.open',stages.length>0?txt(stages[0]):'missing');
+    push('copy.decision',stages.length>1?txt(stages[stages.length-1]):'missing');
+    trigger.click();
+    push('open.hidden',scrim.hidden);
+    push('open.shellInert',shellEl.inert);
+    push('open.dlgInert',dv.inert);
+    push('open.shellAriaHidden',shellEl.hasAttribute('aria-hidden'));
+    push('open.focus',document.activeElement?(document.activeElement.id||document.activeElement.tagName):'');
+    document.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',bubbles:true}));
+    push('afterEsc.hidden',scrim.hidden);
+    push('afterEsc.inert',shellEl.inert);
+    push('afterEsc.focus',document.activeElement?(document.activeElement.id||document.activeElement.tagName):'');
+    trigger.click();
+    push('chip.before',txt(document.querySelector('.chip')));
+    push('doc.before',document.getElementById('doc-edit').value);
+    document.getElementById('baja-confirm').click();
+    push('confirm.hidden',scrim.hidden);
+    push('chip.after',txt(document.querySelector('.chip')));
+    push('doc.after',document.getElementById('doc-edit').value);
+  }catch(e){push('fatal',String(e.message));}
+  out.textContent=JSON.stringify(res);
+  document.body.appendChild(out);
+})();
+</script>`;
+
 // R3-5: structured payload decode. dump-dom HTML-escapes text content (<, >, &),
 // so entities are decoded first; anything unreadable becomes a `fatal` entry rather
 // than an exception. Values can never be truncated or mis-keyed: each entry is a
@@ -320,23 +385,78 @@ function checkRuntime() {
     // OS-temp stamped copy (loaded >= 1 proves real resolution; error = 0 proves no
     // silent system-font fallback). The italic-only face may legitimately report
     // "unloaded": nothing on the board renders it, so it is never fetched.
+    // T5-era advisory: the count pin is DERIVED from the @font-face declarations the
+    // board actually contains, never the literal "4" — a board that adds or drops a
+    // face must be able to change this number without breaking the probe.
+    const faceCount = (readFileSync(BOARD, "utf8").match(/@font-face/g) || []).length;
     const fl = num(rx["fonts.loaded"]);
     const fe = num(rx["fonts.error"]);
-    check("fonts load in the stamped OS-temp copy (loaded>=1, error=0)",
-      fl !== null && fe !== null && rx["fonts.count"] === "4" && fl >= 1 && fe === 0,
-      "count=" + rx["fonts.count"] + " loaded=" + rx["fonts.loaded"] + " error=" + rx["fonts.error"]);
+    check("fonts load in the stamped OS-temp copy (count=" + faceCount + ", loaded>=1, error=0)",
+      fl !== null && fe !== null && num(rx["fonts.count"]) === faceCount && fl >= 1 && fe === 0,
+      "count=" + rx["fonts.count"] + "/" + faceCount + " loaded=" + rx["fonts.loaded"] + " error=" + rx["fonts.error"]);
   }
   check("no page/console error", !rx["pageerror"] && !rx[FATAL_KEY], rx["pageerror"] || rx[FATAL_KEY]);
 }
 
+// 6. Runtime: the baja modal (T5). Same pair-list plumbing; one scenario: open the
+// modal from the trigger, assert inert/no-aria-hidden on the background, close it with
+// a real dispatched Escape keydown, assert focus back on the trigger, reopen and assert
+// the confirm button destroys nothing in the window (the baja is a confirmation). Tag
+// something the DOM genuinely cannot prove? A synthesised Tab keydown performs no
+// default action in --dump-dom, so the real tab-cycle is NOT asserted anywhere: the
+// keyboard-completeness rests on inert (background unreachable) plus native <button>
+// semantics, both checked.
+function checkModal() {
+  const m = kv(runChrome(BOARD, MODAL_INJECT));
+  if (m[FATAL_KEY]) {
+    check("modal behaviour (T5 scenario)", false, "cannot measure: " + m[FATAL_KEY]);
+    check("dialog semantics (role dialog, aria-modal, labelled by heading)", false, "cannot measure");
+  } else {
+    check("modal scrim: own class, one live overlay, shell .scrim intact",
+      m["scrim.hasClass"] === "false" && m["live.count"] === "1" && m["navScrim.exists"] === "true" && m["navScrim.isModal"] === "false",
+      "class=" + m["scrim.hasClass"] + " live=" + m["live.count"] + " navScrim=" + m["navScrim.exists"] + " isModal=" + m["navScrim.isModal"]);
+    check("trigger opens: veil visible, shell inert, dialog live, no aria-hidden",
+      m["init.hidden"] === "true" && m["open.hidden"] === "false" && m["open.shellInert"] === "true" && m["open.dlgInert"] === "false" && m["open.shellAriaHidden"] === "false",
+      "hidden=" + m["init.hidden"] + "/" + m["open.hidden"] + " inert=" + m["open.shellInert"] + "/" + m["open.dlgInert"] + " ariaHidden=" + m["open.shellAriaHidden"]);
+    check("initial focus on the safe action (baja-cancel)", m["open.focus"] === "baja-cancel", "focus=" + m["open.focus"]);
+    check("Escape (dispatched KeyboardEvent) closes and releases the background",
+      m["afterEsc.hidden"] === "true" && m["afterEsc.inert"] === "false",
+      "hidden=" + m["afterEsc.hidden"] + " inert=" + m["afterEsc.inert"]);
+    check("focus returns to the baja trigger", m["afterEsc.focus"] === "baja-trigger", "focus=" + m["afterEsc.focus"]);
+    check("dialog semantics (role dialog, aria-modal, labelled by its heading)",
+      m["dlg.role"] === "dialog" && m["dlg.modal"] === "true" && !!m["dlg.title"],
+      "role=" + m["dlg.role"] + " modal=" + m["dlg.modal"] + " title=" + m["dlg.title"]);
+    check("confirm does not destroy (veil closes; chip + doc value unchanged)",
+      m["confirm.hidden"] === "true" && m["chip.before"] === m["chip.after"] && m["doc.before"] === m["doc.after"],
+      "hidden=" + m["confirm.hidden"] + " chip=" + m["chip.before"] + "/" + m["chip.after"] + " doc=" + m["doc.before"] + "/" + m["doc.after"]);
+    check("board paints the 3 states (live hidden, open stage, decision ring)",
+      m["states.stages"] === "2" && m["states.staticOpen"] === "true" && m["states.isFocus"] === "true",
+      "stages=" + m["states.stages"] + " open=" + m["states.staticOpen"] + " ring=" + m["states.isFocus"]);
+  }
+  const copy = [m["dlg.copy"], m["copy.open"], m["copy.decision"]];
+  check("ratified copy in every dialog ('dar de baja', never 'eliminar', native trigger)",
+    !m[FATAL_KEY] && copy.every((t) => /dar de baja/i.test(t || ""))
+      && !copy.some((t) => /eliminar|delete/i.test(t || "")) && m["trigger.button"] === "true",
+    "copies=" + JSON.stringify(copy));
+  check("no page/console error (modal pass)", !m["pageerror"] && !m[FATAL_KEY], m["pageerror"] || m[FATAL_KEY] || "");
+}
+
 // Startup sweep (R3-3 migration): stamped copies an older probe version could have
-// left in this directory after a hard kill are removed.
+// left in this directory after a hard kill are removed. T5-era advisory: a concurrent
+// run may still be holding ITS stamped copy — those now live in the OS temp with a
+// random name per run — so only legacy litter older than an hour is swept, never a
+// file another fresh run could be reading.
 function sweepLitter() {
+  const LITTER_AGE_MS = 60 * 60 * 1000;
   let swept = 0;
   try {
     for (const f of readdirSync(dir)) {
       if (/^._checks07-/.test(f)) {
-        try { unlinkSync(join(dir, f)); swept++; } catch {}
+        try {
+          if (Date.now() - statSync(join(dir, f)).mtimeMs > LITTER_AGE_MS) {
+            unlinkSync(join(dir, f)); swept++;
+          }
+        } catch {}
       }
     }
   } catch {}
@@ -353,6 +473,7 @@ function main() {
     checkAssets();
     checkProse();
     checkRuntime();
+    checkModal();
     if (swept) console.log("NOTE  swept " + swept + " stale ._checks07-* stamped copy(s) from the design dir");
   } catch (e) {
     if (!/board missing/.test(String(e))) {
