@@ -13,6 +13,7 @@ from apps.members.tests._shared import (
     AGE_BODY,
     CC_FORMAT_BODY,
     CE_FORMAT_BODY,
+    CREATE_IS_ACTIVE_BODY,
     DOCUMENT_DUPLICATE_BODY,
     EMAIL_DUPLICATE_BODY,
     MEMBERS_URL,
@@ -43,6 +44,15 @@ class CreateValidationTests(MemberApiTestCase):
         self.assertEqual(stored.phone, '3105551234')
         self.assertEqual(stored.created_by, self.reception)
         self.assertEqual(Member.objects.count(), before + 1)
+
+    def test_create_rejects_is_active_even_when_true(self):
+        before = Member.objects.count()
+        response = self.post_member(
+            self.admin, document_number='99888', is_active=True
+        )
+        self.assertEqual(response.status_code, 400)
+        self.assertEqual(response.json(), CREATE_IS_ACTIVE_BODY)
+        self.assertEqual(Member.objects.count(), before)
 
     def test_cc_document_requires_five_to_ten_digits(self):
         before = Member.objects.count()
@@ -155,17 +165,18 @@ class CreateValidationTests(MemberApiTestCase):
         self.assertEqual(rejected.json(), AGE_BODY)
         self.assertEqual(Member.objects.count(), before + 1)
 
-    def test_february_29_cutoff_is_clamped_to_february_28(self):
-        with patch('apps.members.models.timezone.localdate', return_value=date(2024, 2, 29)):
+    def test_february_29_birth_date_is_adult_only_from_march_1(self):
+        with patch('apps.members.models.timezone.localdate', return_value=date(2022, 2, 28)):
+            too_young = self.post_member(
+                self.admin, document_number='99888', birth_date='2004-02-29'
+            )
+        with patch('apps.members.models.timezone.localdate', return_value=date(2022, 3, 1)):
             accepted = self.post_member(
-                self.admin, document_number='99888', birth_date='2006-02-28'
+                self.admin, document_number='77777', birth_date='2004-02-29'
             )
-            rejected = self.post_member(
-                self.admin, document_number='77777', birth_date='2006-03-01'
-            )
+        self.assertEqual(too_young.status_code, 400)
+        self.assertEqual(too_young.json(), AGE_BODY)
         self.assertEqual(accepted.status_code, 201)
-        self.assertEqual(rejected.status_code, 400)
-        self.assertEqual(rejected.json(), AGE_BODY)
         self.assertEqual(Member.objects.count(), 2)
 
     def test_emergency_contact_is_required_and_complete(self):

@@ -8,30 +8,29 @@ unique email among non-empty values (S17/S31), age (S18) and a complete
 emergency contact (S19).
 """
 
-import re
-
 from rest_framework import serializers
 from rest_framework.exceptions import PermissionDenied
 from rest_framework.fields import empty
 
 from apps.members.models import (
+    CC_FORMAT_MESSAGE,
+    CC_PATTERN,
+    CE_FORMAT_MESSAGE,
+    CE_PATTERN,
+    PHONE_FORMAT_MESSAGE,
+    PHONE_PATTERN,
     Member,
     is_adult,
     normalize_document_number,
     normalize_phone_number,
 )
 
-CC_PATTERN = re.compile(r'[0-9]{5,10}')
-CE_PATTERN = re.compile(r'[A-Z0-9]{1,20}')
-PHONE_PATTERN = re.compile(r'3[0-9]{9}')
-
-CC_FORMAT_MESSAGE = 'CC document numbers must be 5 to 10 digits.'
-CE_FORMAT_MESSAGE = 'CE document numbers must be at most 20 alphanumeric characters.'
 ADMIN_ONLY_MESSAGE = 'Only an admin may change the document number.'
+ADMIN_ONLY_TYPE_MESSAGE = 'Only an admin may change the document type.'
+CREATE_IS_ACTIVE_MESSAGE = 'is_active cannot be set when creating a member.'
 DUPLICATE_DOCUMENT_MESSAGE = (
     'A member with this document type and number already exists.'
 )
-PHONE_FORMAT_MESSAGE = 'Phone must have 10 digits and start with 3.'
 PHONE_WARNING_MESSAGE = 'Another member already uses this phone number.'
 DUPLICATE_EMAIL_MESSAGE = 'A member with this email already exists.'
 ADULT_MESSAGE = 'Member must be at least 18 years old.'
@@ -106,6 +105,15 @@ class MemberSerializer(serializers.ModelSerializer):
         self.warnings = {}
         return super().run_validation(data)
 
+    def to_internal_value(self, data):
+        # Creation never goes through deactivate() (S25/S32), so it must not
+        # accept a state field at all — neither false nor true.
+        if self.instance is None and 'is_active' in data:
+            raise serializers.ValidationError(
+                {'is_active': [CREATE_IS_ACTIVE_MESSAGE]}
+            )
+        return super().to_internal_value(data)
+
     def validate_document_number(self, value):
         return normalize_document_number(value)
 
@@ -140,15 +148,22 @@ class MemberSerializer(serializers.ModelSerializer):
             raise serializers.ValidationError({'document_number': [CE_FORMAT_MESSAGE]})
 
         # S23 is a field error with 403 semantics, not a generic 403: the
-        # SPA can attach it to document_number. Sending the stored value back
-        # unchanged is not an edit.
-        if (
-            instance is not None
-            and 'document_number' in attrs
-            and attrs['document_number'] != instance.document_number
-            and self.request_user().role != 'admin'
-        ):
-            raise PermissionDenied({'document_number': [ADMIN_ONLY_MESSAGE]})
+        # SPA can attach it to the changed field. Resending a stored value is
+        # not an edit; changing the type changes the document identity too.
+        if instance is not None:
+            role = getattr(self.request_user(), 'role', None)
+            if (
+                'document_number' in attrs
+                and attrs['document_number'] != instance.document_number
+                and role != 'admin'
+            ):
+                raise PermissionDenied({'document_number': [ADMIN_ONLY_MESSAGE]})
+            if (
+                'document_type' in attrs
+                and attrs['document_type'] != instance.document_type
+                and role != 'admin'
+            ):
+                raise PermissionDenied({'document_type': [ADMIN_ONLY_TYPE_MESSAGE]})
 
         if document_number and document_type:
             duplicates = Member.objects.filter(

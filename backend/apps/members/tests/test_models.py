@@ -7,10 +7,13 @@ path. Serializer-level validation and API permissions belong to a later unit.
 
 from datetime import date
 
+from django.contrib import admin
 from django.contrib.auth import get_user_model
+from django.core.exceptions import NON_FIELD_ERRORS, ValidationError
 from django.db import IntegrityError, transaction
 from django.test import SimpleTestCase, TestCase
 
+from apps.members.admin import MemberAdmin
 from apps.members.models import (
     Member,
     is_adult,
@@ -53,7 +56,8 @@ class DocumentNormalizationTests(SimpleTestCase):
 
     def test_document_number_normalization_is_idempotent(self):
         normalized = normalize_document_number(' cc. 12-345 ')
-        self.assertEqual(normalize_document_number(normalized), normalized)
+        self.assertEqual(normalized, 'CC12345')
+        self.assertEqual(normalize_document_number(normalized), 'CC12345')
 
 
 class PhoneNormalizationTests(SimpleTestCase):
@@ -82,7 +86,8 @@ class PhoneNormalizationTests(SimpleTestCase):
 
     def test_phone_number_normalization_is_idempotent(self):
         normalized = normalize_phone_number('+57 (300) 123-4567')
-        self.assertEqual(normalize_phone_number(normalized), normalized)
+        self.assertEqual(normalized, '3001234567')
+        self.assertEqual(normalize_phone_number(normalized), '3001234567')
 
 
 class AgeHelperTests(SimpleTestCase):
@@ -159,11 +164,11 @@ class MemberAuditTests(TestCase):
             role='recepcion',
         )
         member = create_member(created_by=actor, updated_by=actor)
-        member.refresh_from_db()
-        self.assertEqual(member.created_by, actor)
-        self.assertEqual(member.updated_by, actor)
-        self.assertIsNotNone(member.created_at)
-        self.assertIsNotNone(member.updated_at)
+        stored = Member.objects.get(pk=member.pk)
+        self.assertEqual(stored.created_by_id, actor.pk)
+        self.assertEqual(stored.updated_by_id, actor.pk)
+        self.assertIsNotNone(stored.created_at)
+        self.assertIsNotNone(stored.updated_at)
 
     def test_deactivate_sets_inactive_and_records_actor_without_deleting(self):
         actor = get_user_model().objects.create_user(
@@ -176,9 +181,87 @@ class MemberAuditTests(TestCase):
         )
         member = create_member(created_by=actor)
         member.deactivate(actor)
-        member.refresh_from_db()
-        self.assertFalse(member.is_active)
-        self.assertEqual(member.updated_by, actor)
-        self.assertEqual(member.created_by, actor)
-        self.assertIsNotNone(member.updated_at)
+        stored = Member.objects.get(pk=member.pk)
+        self.assertFalse(stored.is_active)
+        self.assertEqual(stored.updated_by_id, actor.pk)
+        self.assertEqual(stored.created_by_id, actor.pk)
+        self.assertIsNotNone(stored.updated_at)
         self.assertEqual(Member.objects.count(), 1)
+
+
+class MemberValidationTests(TestCase):
+    """Model-level rules shared by the API and Django admin (S8, S16, S19)."""
+
+    def test_clean_enforces_document_format_per_type(self):
+        cc = create_member(document_number='BADDOC')
+        with self.assertRaises(ValidationError) as raised:
+            cc.full_clean()
+        self.assertEqual(
+            raised.exception.message_dict['document_number'],
+            ['CC document numbers must be 5 to 10 digits.'],
+        )
+        ce = create_member(
+            document_type=Member.DocumentType.CE,
+            document_number='AB123',
+            phone='3009999999',
+        )
+        ce.document_number = 'A' * 21
+        with self.assertRaises(ValidationError) as raised:
+            ce.full_clean()
+        self.assertIn(
+            'CE document numbers must be at most 20 alphanumeric characters.',
+            raised.exception.message_dict['document_number'],
+        )
+
+    def test_clean_enforces_phone_format(self):
+        member = create_member(phone='1234567890')
+        with self.assertRaises(ValidationError) as raised:
+            member.full_clean()
+        self.assertEqual(
+            raised.exception.message_dict['phone'],
+            ['Phone must have 10 digits and start with 3.'],
+        )
+
+    def test_clean_enforces_complete_emergency_contact(self):
+        member = create_member()
+        member.emergency_contact_relationship = '   '
+        with self.assertRaises(ValidationError) as raised:
+            member.full_clean()
+        self.assertEqual(
+            raised.exception.message_dict[NON_FIELD_ERRORS],
+            ['Emergency contact requires first name, last name, phone and relationship.'],
+        )
+
+    def test_clean_normalizes_before_validating(self):
+        fields = {
+            'first_name': 'Ana',
+            'last_name': 'Pérez',
+            'document_type': Member.DocumentType.CC,
+            'document_number': ' 12-345 ',
+            'phone': '+57 (300) 123-4567',
+            'email': '',
+            'birth_date': date(1990, 5, 4),
+            'emergency_contact_first_name': 'Luis',
+            'emergency_contact_last_name': 'Pérez',
+            'emergency_contact_phone': '3009876543',
+            'emergency_contact_relationship': 'Hermano',
+        }
+        member = Member(**fields)
+        member.clean()
+        self.assertEqual(member.document_number, '12345')
+        self.assertEqual(member.phone, '3001234567')
+
+
+class MemberAdminDeactivationProbe(SimpleTestCase):
+    """The admin must not offer a second, un-audited state write (S25/S32)."""
+
+    def test_is_active_is_readonly(self):
+        model_admin = MemberAdmin(Member, admin.site)
+        self.assertIn('is_active', model_admin.get_readonly_fields(request=None))
+
+    def test_explicit_action_has_a_clear_english_label(self):
+        self.assertIn('deactivate_members', MemberAdmin.actions)
+        self.assertEqual(
+            MemberAdmin.deactivate_members.short_description,
+            'Deactivate selected members',
+        )

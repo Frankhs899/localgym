@@ -1,10 +1,11 @@
 """Member domain: gym customers managed by staff, never system users (S2, S28).
 
-Field names are English (S28). Format validation — document shape, 10-digit
-Colombian phone, 18-year minimum, case-insensitive unique email, emergency
-contact completeness — belongs to the serializer (T4); this module owns the
-normalization helpers, persistence, the per-type document constraint and the
-single deactivation path (S9, S10, S16, S25, S32).
+Field names are English (S28). This module owns the normalization helpers,
+persistence, the per-type document constraint and the single deactivation
+path (S9, S10, S25, S32). The document/phone formats and emergency-contact
+completeness (S8, S16, S19) are shared by the serializer's field-keyed
+errors and ``Member.clean()``, which lets the Django admin enforce the same
+rules through ``ModelForm.full_clean()``.
 """
 
 import re
@@ -12,6 +13,7 @@ from calendar import monthrange
 from datetime import date
 
 from django.conf import settings
+from django.core.exceptions import NON_FIELD_ERRORS, ValidationError
 from django.db import models
 from django.utils import timezone
 
@@ -19,6 +21,24 @@ from apps.core.models import AuditableModel
 
 # Only the written prefixes are removed: a bare "57" is a different number.
 PHONE_PREFIX_RE = re.compile(r'^(?:\+57|0057)')
+
+# Shared validation rules: the serializer reports them as field errors and
+# Member.clean() applies them to the admin's ModelForm (S8, S16, S19).
+CC_PATTERN = re.compile(r'[0-9]{5,10}')
+CE_PATTERN = re.compile(r'[A-Z0-9]{1,20}')
+PHONE_PATTERN = re.compile(r'3[0-9]{9}')
+CC_FORMAT_MESSAGE = 'CC document numbers must be 5 to 10 digits.'
+CE_FORMAT_MESSAGE = 'CE document numbers must be at most 20 alphanumeric characters.'
+PHONE_FORMAT_MESSAGE = 'Phone must have 10 digits and start with 3.'
+EMERGENCY_CONTACT_FIELDS = (
+    'emergency_contact_first_name',
+    'emergency_contact_last_name',
+    'emergency_contact_phone',
+    'emergency_contact_relationship',
+)
+EMERGENCY_CONTACT_MESSAGE = (
+    'Emergency contact requires first name, last name, phone and relationship.'
+)
 
 
 def normalize_document_number(value):
@@ -106,6 +126,36 @@ class Member(AuditableModel):
         if self.phone:
             self.phone = normalize_phone_number(self.phone)
         return super().save(*args, **kwargs)
+
+    def clean(self):
+        """Enforce the shared write rules for ModelForm/admin paths.
+
+        ``save()`` deliberately does not call ``full_clean()``: the serializer
+        must keep its own field-keyed errors and their ordering.
+        """
+        if self.document_number:
+            self.document_number = normalize_document_number(self.document_number)
+        if self.phone:
+            self.phone = normalize_phone_number(self.phone)
+
+        errors = {}
+        document_number = self.document_number or ''
+        if self.document_type == self.DocumentType.CC and not CC_PATTERN.fullmatch(
+            document_number
+        ):
+            errors['document_number'] = [CC_FORMAT_MESSAGE]
+        elif self.document_type == self.DocumentType.CE and not CE_PATTERN.fullmatch(
+            document_number
+        ):
+            errors['document_number'] = [CE_FORMAT_MESSAGE]
+        if self.phone and not PHONE_PATTERN.fullmatch(self.phone):
+            errors['phone'] = [PHONE_FORMAT_MESSAGE]
+        if any(
+            not (getattr(self, name) or '').strip() for name in EMERGENCY_CONTACT_FIELDS
+        ):
+            errors[NON_FIELD_ERRORS] = [EMERGENCY_CONTACT_MESSAGE]
+        if errors:
+            raise ValidationError(errors)
 
     def deactivate(self, actor):
         """The one logical-deactivation path: never delete the row (S25, S32)."""

@@ -16,6 +16,12 @@ MEMBERS_URL = '/api/members/'
 DOCUMENT_FORBIDDEN_BODY = {
     'document_number': ['Only an admin may change the document number.'],
 }
+DOCUMENT_TYPE_FORBIDDEN_BODY = {
+    'document_type': ['Only an admin may change the document type.'],
+}
+CREATE_IS_ACTIVE_BODY = {
+    'is_active': ['is_active cannot be set when creating a member.'],
+}
 DOCUMENT_DUPLICATE_BODY = {
     'document_number': ['A member with this document type and number already exists.'],
 }
