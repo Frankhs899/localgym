@@ -44,6 +44,13 @@
       "tradeoff": "Una sola pantalla poblada con los dos mensajes sobre sus propios elementos — el aviso R9 vive fuera del campo y no bloquea, el error R11 vive en la fecha y sí bloquea —, al costo de que la lámina mezcla la pantalla con anotaciones de regla y el lector tiene que distinguir comentario de UI",
       "width": 1440,
       "height": 900
+    },
+    {
+      "file": "07-socio-detalle.html",
+      "title": "Detalle y edición de socio",
+      "tradeoff": "El mismo registro en ficha de lectura, edición y variante recepcion para que la restricción se lea como estado y no como otras pantallas; el costo es que la variante recepcion se muestra como componente (el campo con candado) y no como pantalla completa de recepción",
+      "width": 1440,
+      "height": 900
     }
   ]
 }

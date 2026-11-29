@@ -223,6 +223,26 @@ Reglas heredadas del artboard; cualquier implementación nueva las respeta.
   Ese mismo board muestra los tres estados de campo —deshabilitado, solo lectura e
   inválido—, así que el contrato de este punto ya tiene artboard; la sonda runnable de
   estos estados queda para T6 de #44.
+- **Ficha de socio (vista de detalle)** — el socio existente se lee como filas de
+  etiqueta/valor dentro de la tarjeta: etiqueta `--muted` a `--fs-label` en mayúsculas con
+  tracking, valor `--text` a `--fs-body`, documento y teléfono en mono con
+  `tabular-nums`, filas separadas por el hairline `--line` (el separador de filas de la
+  tabla, no un borde nuevo). El correo es dato secundario: `--text-2`, el mismo escalón
+  del email en la fila del listado. El estado es una chip (regla de Chip de estado) en su
+  propia fila: bloque propio, nunca concatenado al texto (S5 de #44). El retrato es un
+  avatar de 56px `--radius-pill` con iniciales `--text-2` sobre `--panel-2` y borde
+  `--line-strong` (S3: la cara del socio, nunca el documento); reemplazarlo es acción
+  fantasma. Las acciones de la ficha: **Editar datos** es el botón primario (la única
+  masa de lima de la vista) y el gatillo de baja es texto y borde `--danger` con la copia
+  «dar de baja» (R5 de #5) — el modal que lo abre se ratifica en T5 de #44, acá se pinta
+  solo el gatillo. Para `recepcion` el número de documento lleva la regla *Deshabilitado
+  y solo lectura* de arriba: `readonly` + `aria-readonly="true"`, valor `--text-2`,
+  candado `--muted` anclado `right:6px` con la reserva de ancho en `calc()` de tokens,
+  y la explicación de R7 por `aria-describedby`; nunca oculto, nunca `disabled`, nunca
+  `opacity`. En la edición de `administracion` el documento es un campo común del
+  sistema, sin candado; los estados de error del alta (R9/R11) se pintan en su board
+  `06-socio-alta.html` y la edición los toma de ahí cuando aplican. Fuente:
+  `07-socio-detalle.html` (#44).
 - **Modal de baja — declarado, pendiente de artboard (#44).** Baja es un cambio de estado
   (`inactivo`), no una eliminación (R5 de issue #5): no existe `DELETE`, entonces la copia
   dice **"dar de baja"** y nunca "eliminar" ni "delete". El velo de fondo es `--scrim`, la
@@ -327,7 +347,8 @@ Reglas heredadas del artboard; cualquier implementación nueva las respeta.
   Lo que no tiene artboard en ninguna parte es otra cosa: el modal de baja y cualquier
   pantalla de membresías/pagos (dominio de issue #6) — artboards pendientes; sus reglas
   escritas acá, cuando ya están escritas, valen solo como contrato declarado (#44), no como
-  visual ratificado. El alta de socio está ratificada en `06-socio-alta.html` (#44).
+   visual ratificado. El alta de socio está ratificada en `06-socio-alta.html` (#44)
+   y el detalle y la edición de socio en `07-socio-detalle.html` (#44).
 - **Tokens no usados por el artboard y sin veredicto:** ninguna. El `:root` del artboard es
   exactamente el conjunto de la tabla, sin residuos.
 
