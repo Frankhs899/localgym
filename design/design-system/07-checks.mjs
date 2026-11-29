@@ -98,7 +98,15 @@
  *               measured observation of board 02, never as a ratified minimum): the
  *               card must equal its own stacked content — every cell plus the card's
  *               declared padding and borders — so anything inflating it outside that
- *               stack turns the diff red.
+ *               stack turns the diff red. The stack is made exact by its own added
+ *               invariant (T4/R3-003): no stacked cell may carry a vertical margin,
+ *               because summing painted-and-collapsed margins is the tolerance the
+ *               old sum quietly rode on — the relation now fails that cell by name
+ *               and withholds the diff instead of scoring a margin-collapsed paint.
+ *               (system.md already ratifies this structure: the mobile card stack
+ *               is label-ABOVE-value built out of margin-bottom on the label and
+ *               padding on the card, so no stacked cell ever needs a vertical
+ *               margin.)
  *  chip offset  - S2: computed from UNROUNDED geometry in the page and rounded ONCE at
  *               the assertion; no tolerance rides on three separately-rounded numbers.
  *  chip floor   - S5: the fallback no longer hardcodes 8px; it rebuilds the declared
@@ -478,19 +486,31 @@ ${LISTING_HELPER_SRC}
         var chipRect=chip.getBoundingClientRect();
         var padL=parseFloat(getComputedStyle(td).paddingLeft)||0;
         push('ml.chip.offset',String(chipRect.left - tdRect.left - padL));
-        /* S1: the card must be exactly its stacked content — every cell of the card
-           plus the card's own declared padding and borders — so anything inflating
-           the card outside that stack (a forced height, an extra spacer) shows as a
-           diff while the cells stay put. */
-        var stack=0;
+        /* T4/R3-003: the stacked sum is only exact while no stacked cell carries a
+           vertical margin — a collapsed margin makes the painted card shorter than
+           the sum, and "throw the collapsed number away" is the offset-tolerating
+           scheme the sum used to ride on. The invariant is asserted INSTEAD: a
+           claimed margin poisons the whole card decode, naming the cell's
+           data-label (its index as fallback), and the stack (box heights + the
+           card's declared padding and borders) then needs no margin term at all.
+           Structure the stack this way and the sum is exact on any machine:
+           labels ride on ::before margin-bottom, values on the card's padding,
+           which is exactly the system.md card stack. */
+        var stack=0, marginCell=null;
         for(var ci=0;ci<card.children.length;ci++){
           var cell=card.children[ci];
           var cellcs=getComputedStyle(cell);
-          stack+=cell.getBoundingClientRect().height
-                +(parseFloat(cellcs.marginTop)||0)+(parseFloat(cellcs.marginBottom)||0);
+          var mv=(parseFloat(cellcs.marginTop)||0)+(parseFloat(cellcs.marginBottom)||0);
+          if(Math.abs(mv)>0.5 && !marginCell){
+            marginCell=(cell.getAttribute('data-label')||('cell#'+ci))
+              +' ('+(parseFloat(cellcs.marginTop)||0)+'px top + '
+              +(parseFloat(cellcs.marginBottom)||0)+'px bottom = '+mv+'px)';
+          }
+          stack+=cell.getBoundingClientRect().height;
         }
         stack+=(parseFloat(cardcs.paddingTop)||0)+(parseFloat(cardcs.paddingBottom)||0)
               +(parseFloat(cardcs.borderTopWidth)||0)+(parseFloat(cardcs.borderBottomWidth)||0);
+        if(marginCell) push('ml.marginCell',marginCell);
         push('ml.stack',rr(stack));
         /* S7: the row actions are the touch controls the doc ratifies (44px); the
            check reads the number from system.md and judges the WORST shorter side
@@ -908,11 +928,22 @@ function checkListing() {
   // literal. The tolerance is the doc's own ±1px.
   // The missing-value fallback must not repeat the label's own "stated" and must read
   // as a sentence when the doc value is null.
-  const rowName = contract.rowH !== null ? contract.rowH + "px ±" + contract.rowTol + "px (system.md) " : "";
+  // T4/R3-002: every missing segment gets a message that says what is missing. If a
+  // future refactor ever lets the regex match one segment and not the other, the
+  // label must still name exactly which segment is gone instead of printing
+  // "±nullpx". Each branch is written so the sentence that continues after it
+  // ("... for the stated row height (row0/row1 measured …)") still reads as a
+  // sentence. The detail carries the whole read contract (height and tolerance) so
+  // the reader also sees which half of the doc statement disappeared.
+  const rowName = contract.rowH === null
+    ? "row height (system.md); the check cannot see the number — MISSING: design/system.md's row-height statement for the stated "
+    : contract.rowTol === null
+      ? "row height (system.md); the stated number is there but its tolerance is not — MISSING: the ±Npx segment of the statement that reads " + contract.rowH + "px for the stated "
+      : contract.rowH + "px ±" + contract.rowTol + "px (system.md) ";
   check("listing " + wt + " @1440: rows render on a real input and sit at the stated " + rowName + "row height (row0/row1 measured " + desk["row0.h"] + "/" + desk["row1.h"] + ")",
     contract.rowH !== null && contract.rowTol !== null && desk["rows"] === "15" && !desk[FATAL_KEY]
       && approx(desk["row0.h"], contract.rowH, contract.rowTol) && approx(desk["row1.h"], contract.rowH, contract.rowTol),
-    "rows=" + desk["rows"] + " rowContract=" + JSON.stringify(contract.rowH) + (desk[FATAL_KEY] ? " fatal=" + desk[FATAL_KEY] : ""));
+    "rows=" + desk["rows"] + " rowContract=" + JSON.stringify(contract) + (desk[FATAL_KEY] ? " fatal=" + desk[FATAL_KEY] : ""));
 
   // S5: the estado cell holds its own chip block — one element, no loose text beside it,
   // icon inside it, and a real box on the token floor so a collapse to a text run dies.
@@ -936,6 +967,19 @@ function checkListing() {
   // so the probe pins the relation instead of the number: the card must equal its
   // own stacked content — every cell plus the card's declared padding and borders.
   // Anything inflating the card outside that stack turns the diff red.
+  // T4/R3-003: the page no longer sums the cells' vertical margins into the stack,
+  // so the relation is exact ONLY while no stacked cell carries a vertical margin;
+  // the page reports the first cell that does (ml.marginCell), that report dies two
+  // checks by name and the card relation is WITHHELD (no diff is scored against a
+  // paint a collapsed margin already moved) — a collapsed margin can no longer ride
+  // the sum as tolerance.
+  if (mob["ml.marginCell"] !== undefined) {
+    check("mobile card " + wt + " @640 stacked sum is exact: no stacked cell carries a vertical margin (card margin-collapse invariant)", false,
+      "stacked cell with vertical margin: " + mob["ml.marginCell"] + " — the relation only holds margin-free; carry the spacing on ::before labels or the card's padding");
+    check("mobile card " + wt + " @640 carries the card skeleton and its height is exactly its stacked content (withheld: margin-collapse invariant violated)", false,
+      "stacked cell with vertical margin: " + mob["ml.marginCell"]);
+    return;
+  }
   const stacked = num(mob["ml.stack"]);
   const cardDiff = Number.isFinite(stacked) ? (num(mob["row0.h"]) - stacked) : NaN;
   check("mobile card " + wt + " @640 carries the card skeleton (10px radius, 1px solid border, 12px below) and its height is exactly its stacked content (card0 " + mob["row0.h"] + "px vs stacked " + mob["ml.stack"] + "px, diff " + (Number.isFinite(cardDiff) ? cardDiff.toFixed(2) : "n/a") + "px)",

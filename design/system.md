@@ -4,7 +4,7 @@ Fuente de la verdad del sistema visual del POS administrativo. Lo que está acá
 se implementa en `frontend/src/index.css` (`@theme` de Tailwind v4) y lo que cualquier
 artboard tiene que respetar.
 
-**Estado: implementado.** Los 43
+**Estado: implementado.** Los 42
 tokens de acá son producción: viven en el bloque `@theme static` de
 `frontend/src/index.css`, con las tres familias self-hosted desde `/fonts/...` (slice 1,
 `f4d52f6`). La capa base — fondo del canvas, `color-scheme: dark`, tipografía del cuerpo —
@@ -170,6 +170,21 @@ esta tabla declara en el listado (#44 T6): fila 52.8px, chip de estado como bloq
 modo de tarjeta móvil y la pareja de estados vacíos de board 02. Cada chequeo falla si el
 board deja de pintar el comportamiento: la prueba está en la regla, no en la prosa de
 esta tabla.
+
+Que cada chequeo pueda fallar no es un estado que se firma una vez y queda: se re-prueba
+bajo demanda con el arnés de no-vacuidad `node design/design-system/08-probe-selftest.mjs`
+(probe-debt T5). El arnés corre la sonda como proceso real (código de salida y líneas
+`PASS`/`FAIL` son su contrato, nunca un import) y verifica, sin reposo que conservar:
+cada sabotaje declarado del board 02 —copiado a un árbol temporal del SO y juzgado por
+`CHECKS_LISTING_BOARD`— mata exactamente al chequeo que nombra y a ningún vecino; las
+cifras que la sonda lee de este documento viajan en ambas direcciones (statement ausente:
+la sonda falla con el contrato nulo en vez de creerle a un literal viejo; número
+retuneado: la sonda viaja con el doc y luego vuelve a verde al restaurarlo); y la basura
+`._checks07-*` obedece a su regla de propiedad —lo propio barrido, lo ajeno (forjado,
+malformado y extranjero) intacto byte a byte y reportado—. Sale 0 cuando toda expectativa
+se cumple y 1 ante la primera rota, e imprime una línea `ok`/`BAD` por caso; limpia su
+propio árbol temporal en ambas salidas y necesita el mismo Chrome local y las mismas
+fuentes self-hosted que la sonda.
 
 ## Componentes
 
