@@ -14,7 +14,7 @@
   </style>
 <style>
   :root{
-    /* El mismo conjunto de 43 tokens de boards 02/05: este board no introduce ninguno. */
+    /* El mismo conjunto de 42 tokens de boards 02/05: este board no introduce ninguno. */
     --bg:#080A0C;
     --panel:#101317;
     --panel-2:#171A1F;
@@ -173,15 +173,28 @@
   .flabel{display:block;margin-bottom:var(--space-tight);font-size:var(--fs-label);text-transform:uppercase;letter-spacing:.06em;color:var(--muted)}
   .flabel .opt{color:var(--muted);font-weight:400;letter-spacing:.05em}
 
-  /* Tipo de documento: el segmentado del board 02, sin retocarlo. */
-  .seg{display:inline-flex;border:1px solid var(--line-strong);border-radius:var(--radius-control);overflow:hidden}
+  /* Tipo de documento: el segmentado del board 02 tal cual — sus números (botón
+     34px con line-height:16px, contenedor --panel, divisor izquierdo --line,
+     esquinas del escalón derivadas) y su foco. No es un campo input: el contrato de
+     36px de los inputs no le aplica. El foco es el anillo inset que board 02 ya
+     ratificó (outline-offset:-2px con las esquinas propias del segmento): un anillo
+     externo con offset +2px necesita 4px fuera de la caja y overflow:hidden los
+     corta — con clip el ring se reduce a una franja de 2px en el primer segmento y
+     no aparece en el último (medido). */
+  .seg{display:inline-flex;background:var(--panel);border:1px solid var(--line-strong);border-radius:var(--radius-control)}
   .seg button{
-    padding:var(--space-inset) var(--space-stack);min-height:36px;font-size:var(--fs-body);color:var(--text-2);
-    border-right:1px solid var(--line-strong);
+    display:inline-flex;align-items:center;gap:var(--space-tight);
+    min-height:34px;padding:var(--space-inset) var(--space-stack);
+    font-size:var(--fs-body);line-height:16px;color:var(--text-2);
+    border-left:1px solid var(--line);
   }
-  .seg button:last-child{border-right:0}
+  .seg button:first-child{border-left:0;border-top-left-radius:calc(var(--radius-control) - 1px);border-bottom-left-radius:calc(var(--radius-control) - 1px)}
+  .seg button:last-child{border-top-right-radius:calc(var(--radius-control) - 1px);border-bottom-right-radius:calc(var(--radius-control) - 1px)}
+  .seg button:hover{background:var(--panel-2);color:var(--text)}
   .seg button[aria-pressed="true"]{background:var(--accent-soft);color:var(--accent);font-weight:600}
-  .seg button:hover{background:var(--panel-2)}
+  .seg button:focus-visible{outline-offset:-2px;border-radius:0}
+  .seg button:first-child:focus-visible{border-radius:calc(var(--radius-control) - 1px) 0 0 calc(var(--radius-control) - 1px)}
+  .seg button:last-child:focus-visible{border-radius:0 calc(var(--radius-control) - 1px) calc(var(--radius-control) - 1px) 0}
 
   /* Foto (S3): retrato del socio, nunca el documento. El control no sugiere escanear:
      es una elección de archivo con cara, no con documento. */
@@ -208,10 +221,11 @@
   .advisory b{color:var(--text);font-weight:600}
 
   /* R12 — contacto de emergencia: un grupo visual (fieldset + legend), no cuatro
-     campos sueltos. Los cuatro son obligatorios. */
-  .emerg{border:1px solid var(--line);border-radius:var(--radius-panel);padding:var(--space-group);margin:0}
+     campos sueltos. El grupo se separa por SUPERFICIE, no por un borde flojo dentro
+     de la tarjeta: --panel-2 es el escalón que el sistema define como superficie
+     elevada dentro de un panel, sin inventar token ni borde. */
+  .emerg{background:var(--panel-2);border:0;border-radius:var(--radius-control);padding:var(--space-group);margin:0}
   .emerg legend{padding:0 var(--space-tight);font-size:var(--fs-label);font-weight:600;text-transform:uppercase;letter-spacing:.08em;color:var(--muted)}
-  .emerg .req{color:var(--text-2);font-weight:400;letter-spacing:.05em}
 
   /* R11 — error de negocio sobre la fecha: el mismo trío del estado inválido de
      board 05 (borde --danger + aria-invalid + role="alert" apuntado por
@@ -396,7 +410,7 @@
           <section class="formblock" aria-labelledby="emerg-t">
             <h2 class="block-title" id="emerg-t">Contacto de emergencia</h2>
             <fieldset class="emerg">
-              <legend>Contacto de emergencia · <span class="req">obligatorio</span></legend>
+              <legend>Obligatorio · los cuatro datos</legend>
               <div class="fgrid">
                 <div class="field">
                   <label class="flabel" for="em-nombres">Nombres</label>
@@ -425,7 +439,7 @@
                 </div>
               </div>
             </fieldset>
-            <p class="rule">R12 — los cuatro campos son <b>obligatorios</b> y van dentro de un <b>fieldset + legend</b>: un grupo con borde propio, no cuatro campos vecinos.</p>
+            <p class="rule">R12 — los cuatro campos son <b>obligatorios</b>, uno por superficie <b>--panel-2</b> con la obligación dicha en el <b>legend</b>: un grupo pintado por escalón, no cuatro campos vecinos con un borde flojo.</p></p>
           </section>
 
           <div class="actions">

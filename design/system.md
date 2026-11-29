@@ -184,8 +184,8 @@ Reglas heredadas del artboard; cualquier implementación nueva las respeta.
 - **Aviso no bloqueante** — mensaje que informa sin invalidar un campo (R9 de issue #5:
   teléfono duplicado, puede ser un familiar): nunca `--danger`, nunca `aria-invalid`, nunca
   en el slot de error del campo. El bloque vive en su propio lugar del formulario, con
-  fondo `--panel-2`, borde `--line-strong`, texto `--text-2` (metadatos del dato en
-  `--text`) y anuncio por `role="status"`, no por `role="alert"`: no interrumpe, informa.
+  fondo `--panel-2`, borde `--line-strong`, copia en `--text-2` y el dato citado en
+  `--text` (el número de teléfono es un dato, no un metadato) y anuncio por `role="status"`, no por `role="alert"`: no interrumpe, informa.
   Fuente: `06-socio-alta.html` (#44).
 - **Deshabilitado y solo lectura — dos estados, no variaciones del mismo gris.**
   *Deshabilitado* dice **la acción no aplica**: el control
