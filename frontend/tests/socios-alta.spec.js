@@ -1,0 +1,342 @@
+import { expect, test } from '@playwright/test'
+
+// T11 · Socios alta (S8-S19, S21, S23, S24). The API is stubbed with the shapes
+// the backend actually returns: a 201 member body (optionally with the
+// top-level `warnings` key from L10), 400 field errors keyed by serializer
+// field, and a separate multipart POST to /api/members/<id>/photo/. Every
+// assertion reads what a person sees or what the browser actually sent — never
+// React state. The values below are deliberately NOT normalized: the backend
+// owns separators, uppercasing and age, so the form must forward them as typed.
+
+const BASE_USER = {
+  id: 1,
+  username: 'ana',
+  first_name: 'Ana',
+  last_name: 'Gómez',
+}
+
+const ROLES = {
+  admin: 'Administradora',
+  recepcion: 'Recepción',
+  profesor: 'Profesor',
+}
+
+const VALID = {
+  first_name: 'Juana',
+  last_name: 'Pinzón Ardila',
+  document_number: '1.028.337.465',
+  birth_date: '1992-05-12',
+  phone: '317 408 2936',
+  email: 'juana.pinzon@gmail.com',
+  emergency_contact_first_name: 'Carmen Elena',
+  emergency_contact_last_name: 'Restrepo Vélez',
+  emergency_contact_phone: '310 452 6781',
+  emergency_contact_relationship: 'Madre',
+}
+
+const INPUTS = {
+  first_name: '#socios-nombre',
+  last_name: '#socios-apellidos',
+  document_number: '#socios-numdoc',
+  birth_date: '#socios-fnac',
+  phone: '#socios-tel',
+  email: '#socios-correo',
+  emergency_contact_first_name: '#socios-em-nombres',
+  emergency_contact_last_name: '#socios-em-apellidos',
+  emergency_contact_phone: '#socios-em-tel',
+}
+
+function createdMember(overrides = {}) {
+  return {
+    id: 42,
+    ...VALID,
+    document_type: 'CC',
+    is_active: true,
+    photo: null,
+    ...overrides,
+  }
+}
+
+async function boot(page, role = 'recepcion') {
+  await page.route(
+    (url) => url.pathname === '/api/me/',
+    (route) =>
+      route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({ ...BASE_USER, role, role_display: ROLES[role] }),
+      }),
+  )
+  // Writes ask the same CSRF endpoint the real api client uses. Without the
+  // cookie the POST would be a harness failure, not a screen behaviour.
+  await page.route(
+    (url) => url.pathname === '/api/auth/csrf/',
+    (route) =>
+      route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        headers: { 'Set-Cookie': 'csrftoken=test-csrf-token; Path=/' },
+        body: '{}',
+      }),
+  )
+}
+
+async function stubCreate(page, handler) {
+  await page.route(
+    (url) => url.pathname === '/api/members/',
+    (route) =>
+      handler({
+        route,
+        respond: (body, status = 201) =>
+          route.fulfill({
+            status,
+            contentType: 'application/json',
+            body: JSON.stringify(body),
+          }),
+      }),
+  )
+}
+
+async function stubPhoto(page, handler) {
+  await page.route(
+    (url) => url.pathname === '/api/members/42/photo/',
+    (route) =>
+      handler({
+        route,
+        respond: (body, status = 200) =>
+          route.fulfill({
+            status,
+            contentType: 'application/json',
+            body: JSON.stringify(body),
+          }),
+      }),
+  )
+}
+
+async function fillForm(page, values = VALID) {
+  await expect(page.getByRole('heading', { name: 'Nuevo socio' })).toBeVisible()
+  for (const [key, selector] of Object.entries(INPUTS)) {
+    await page.locator(selector).fill(values[key] ?? '')
+  }
+  await page
+    .getByRole('combobox', { name: 'Parentesco' })
+    .selectOption(values.emergency_contact_relationship || 'Madre')
+}
+
+function openForm(page) {
+  return page.goto('/socios/nuevo')
+}
+
+test('S8-S19 · a create sends the typed values untouched and shows the outcome on the listing', async ({
+  page,
+}) => {
+  const posted = []
+  await boot(page)
+  await stubCreate(page, ({ route, respond }) => {
+    posted.push({
+      json: route.request().postDataJSON(),
+      contentType: route.request().headers()['content-type'],
+      csrf: route.request().headers()['x-csrftoken'],
+    })
+    respond(createdMember())
+  })
+
+  await openForm(page)
+  await fillForm(page)
+  await page.getByRole('button', { name: 'Guardar socio' }).click()
+
+  await expect(page).toHaveURL(/\/socios$/)
+  const status = page.getByRole('status')
+  await expect(status).toContainText('Socio creado')
+  await expect(status).toContainText('Juana Pinzón Ardila')
+  expect(posted).toHaveLength(1)
+  expect(posted[0].json).toEqual({ ...VALID, document_type: 'CC' })
+  expect(posted[0].contentType).toContain('application/json')
+  expect(posted[0].csrf).toBe('test-csrf-token')
+})
+
+test('S8/S16/S19 · backend field errors land beside their own field and typed values survive', async ({
+  page,
+}) => {
+  const posted = []
+  await boot(page)
+  await stubCreate(page, ({ route, respond }) => {
+    posted.push(route.request().postDataJSON())
+    respond(
+      {
+        document_number: [
+          'A member with this document type and number already exists.',
+        ],
+        birth_date: ['Member must be at least 18 years old.'],
+      },
+      400,
+    )
+  })
+
+  await openForm(page)
+  await fillForm(page)
+  await page.getByRole('button', { name: 'Guardar socio' }).click()
+
+  const docError = page.locator('#socios-numdoc-error')
+  const dateError = page.locator('#socios-fnac-error')
+  await expect(docError).toHaveText(
+    'A member with this document type and number already exists.',
+  )
+  await expect(dateError).toHaveText('Member must be at least 18 years old.')
+  await expect(page.getByRole('alert')).toHaveCount(2)
+  expect(await page.locator('#socios-numdoc').getAttribute('aria-describedby')).toBe(
+    'socios-numdoc-error',
+  )
+  expect(await page.locator('#socios-fnac').getAttribute('aria-invalid')).toBe('true')
+  expect(await docError.evaluate((node) => getComputedStyle(node).color)).toBe(
+    'rgb(255, 122, 110)',
+  )
+
+  for (const [key, selector] of Object.entries(INPUTS)) {
+    await expect(page.locator(selector)).toHaveValue(VALID[key])
+  }
+  await expect(page).toHaveURL(/\/socios\/nuevo$/)
+  await expect(page.getByRole('status')).toHaveCount(0)
+  expect(posted).toHaveLength(1)
+})
+
+test('S16 · a duplicate-phone warning is a visible non-blocking notice, not a failed create', async ({
+  page,
+}) => {
+  const posted = []
+  await boot(page)
+  await stubCreate(page, ({ route, respond }) => {
+    posted.push(route.request().postDataJSON())
+    respond(
+      createdMember({
+        warnings: { phone: ['Another member already uses this phone number.'] },
+      }),
+    )
+  })
+
+  await openForm(page)
+  await fillForm(page)
+  await page.getByRole('button', { name: 'Guardar socio' }).click()
+
+  const notice = page.getByRole('status').filter({ hasText: 'Ya existe otro socio' })
+  await expect(notice).toBeVisible()
+  await expect(notice).toContainText('317 408 2936')
+  await expect(notice).toContainText('no bloquea el alta')
+  await expect(
+    page.getByRole('status').filter({ hasText: 'Socio creado' }),
+  ).toContainText('Socio creado')
+  await expect(page.getByRole('alert')).toHaveCount(0)
+  expect(await page.locator('#socios-tel').getAttribute('aria-invalid')).toBe(null)
+  expect(await page.locator('#socios-tel').getAttribute('aria-describedby')).toBe(null)
+  await expect(page).toHaveURL(/\/socios\/nuevo$/)
+  expect(posted).toHaveLength(1)
+})
+
+test('S21 · a photo is uploaded after the create and a failed upload does not undo it', async ({
+  page,
+}) => {
+  const calls = []
+  await boot(page)
+  await stubCreate(page, ({ respond }) => {
+    calls.push('create')
+    respond(createdMember())
+  })
+  await stubPhoto(page, ({ route, respond }) => {
+    calls.push('photo')
+    expect(route.request().method()).toBe('POST')
+    expect(route.request().headers()['content-type']).toContain('multipart/form-data')
+    expect(route.request().postDataBuffer().toString()).toContain('retrato.txt')
+    respond(createdMember())
+  })
+
+  await openForm(page)
+  await fillForm(page)
+  await page.locator('input[type="file"]').setInputFiles({
+    name: 'retrato.txt',
+    mimeType: 'text/plain',
+    buffer: Buffer.from('retrato de prueba'),
+  })
+  await page.getByRole('button', { name: 'Guardar socio' }).click()
+
+  await expect(page).toHaveURL(/\/socios$/)
+  await expect(page.getByRole('status')).toContainText('Socio creado')
+  expect(calls).toEqual(['create', 'photo'])
+})
+
+test('S21 · when the photo upload fails the member still exists and the screen says so', async ({
+  page,
+}) => {
+  const calls = []
+  await boot(page)
+  await stubCreate(page, ({ respond }) => {
+    calls.push('create')
+    respond(createdMember())
+  })
+  await stubPhoto(page, ({ respond }) => {
+    calls.push('photo')
+    respond({ detail: 'Foto rechazada.' }, 400)
+  })
+
+  await openForm(page)
+  await fillForm(page)
+  await page.locator('input[type="file"]').setInputFiles({
+    name: 'retrato.txt',
+    mimeType: 'text/plain',
+    buffer: Buffer.from('retrato de prueba'),
+  })
+  await page.getByRole('button', { name: 'Guardar socio' }).click()
+
+  await expect(page.getByRole('status')).toContainText('Socio creado')
+  await expect(page.getByRole('status')).toContainText('foto no se pudo subir')
+  await expect(page.getByRole('alert')).toHaveCount(0)
+  expect(calls).toEqual(['create', 'photo'])
+})
+
+test('S8-S19 · required guidance appears before any request is made', async ({ page }) => {
+  const posted = []
+  await boot(page)
+  await stubCreate(page, ({ route, respond }) => {
+    posted.push(route.request().postDataJSON())
+    respond(createdMember())
+  })
+
+  await openForm(page)
+  // Immediate guidance is on the screen before the person touches a control.
+  await expect(page.getByText('CC: 5 a 10 dígitos', { exact: false })).toBeVisible()
+  await expect(page.getByText('10 dígitos que empiezan con 3', { exact: false })).toBeVisible()
+  await expect(page.getByText('mayores de 18 años', { exact: false })).toBeVisible()
+  await expect(page.getByText('Obligatorio · los cuatro datos')).toBeVisible()
+
+  await page.getByRole('button', { name: 'Guardar socio' }).click()
+
+  await expect(page.locator('#socios-nombre-error')).toContainText('obligatorio')
+  await expect(page.locator('#socios-numdoc-error')).toContainText('obligatorio')
+  await expect(page.locator('#socios-em-parentesco-error')).toContainText('obligatorio')
+  expect(await page.locator('#socios-correo').getAttribute('aria-invalid')).toBe(null)
+  expect(posted).toEqual([])
+})
+
+test('S24 · profesor cannot reach the form; admin and recepcion can', async ({ page }) => {
+  const posted = []
+  await boot(page, 'profesor')
+  await stubCreate(page, ({ route, respond }) => {
+    posted.push(route.request().url())
+    respond(createdMember())
+  })
+
+  await openForm(page)
+  await expect(page.getByRole('heading', { name: 'Sin permiso' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Nuevo socio' })).toHaveCount(0)
+  await expect(page.locator('input[type="file"]')).toHaveCount(0)
+  expect(posted).toEqual([])
+})
+
+test('S24 · a role allowed to write reaches every section of the form', async ({ page }) => {
+  await boot(page, 'admin')
+  await openForm(page)
+  await expect(page.getByRole('heading', { name: 'Nuevo socio' })).toBeVisible()
+  await expect(page.getByRole('group', { name: 'Tipo de documento' })).toBeVisible()
+  await expect(page.getByRole('group', { name: 'Contacto de emergencia' })).toBeVisible()
+  await expect(page.locator('input[type="file"]')).toHaveCount(1)
+  await expect(page.getByRole('button', { name: 'Guardar socio' })).toBeVisible()
+})

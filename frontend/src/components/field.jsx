@@ -49,6 +49,11 @@ export function Field({
   error,
   revealed = false,
   onToggleReveal,
+  // `select` is the artboard's parentesco control: the same label, border,
+  // height and error wiring as an input, not a second field component (S19).
+  as = 'input',
+  children,
+  suffix,
   type,
   ...inputProps
 }) {
@@ -57,25 +62,40 @@ export function Field({
   const reveal = typeof onToggleReveal === 'function'
   const describedBy = invalid && errorId ? errorId : undefined
 
-  const control = (
-    <input
-      {...inputProps}
-      id={id}
-      type={reveal ? (revealed ? 'text' : 'password') : type}
-      aria-invalid={invalid || undefined}
-      aria-describedby={describedBy}
-      className={`${fieldClass} ${reveal ? `${revealPadding} ` : ''}${fieldBorder(invalid)}`}
-    />
-  )
+  const controlClass = `${fieldClass} ${
+    reveal ? `${revealPadding} ` : ''
+  }${as === 'select' ? 'appearance-none pr-[calc(var(--text-meta)+var(--spacing-tight)+6px)] ' : ''}${fieldBorder(invalid)}`
+  const control =
+    as === 'select' ? (
+      <select
+        {...inputProps}
+        id={id}
+        aria-invalid={invalid || undefined}
+        aria-describedby={describedBy}
+        className={controlClass}
+      >
+        {children}
+      </select>
+    ) : (
+      <input
+        {...inputProps}
+        id={id}
+        type={reveal ? (revealed ? 'text' : 'password') : type}
+        aria-invalid={invalid || undefined}
+        aria-describedby={describedBy}
+        className={controlClass}
+      />
+    )
 
   return (
     <div>
       <label htmlFor={id} className={labelClass}>
         {label}
       </label>
-      {reveal ? (
+      {reveal || suffix ? (
         <div className="relative flex">
           {control}
+          {suffix}
           {/* The label is the action, not a static name: "Mostrar" while the
               password is hidden and "Ocultar" while it is shown, with `aria-label`
               following the visible text so the accessible name never contradicts
@@ -83,18 +103,20 @@ export function Field({
               chose this pattern, not the toggle-only one where the name never
               changes. It is a quiet control inside the field: secondary text, no
               fill. */}
-          <button
-            type="button"
-            onClick={onToggleReveal}
-            aria-pressed={revealed}
-            aria-controls={id}
-            aria-label={revealed ? 'Ocultar contraseña' : 'Mostrar contraseña'}
-            className={`absolute top-1/2 right-1.5 min-h-8 -translate-y-1/2 rounded-control px-inset py-tight text-meta font-semibold transition-colors hover:text-text ${
-              revealed ? 'text-accent' : 'text-text-2'
-            }`}
-          >
-            {revealed ? 'Ocultar' : 'Mostrar'}
-          </button>
+          {reveal && (
+            <button
+              type="button"
+              onClick={onToggleReveal}
+              aria-pressed={revealed}
+              aria-controls={id}
+              aria-label={revealed ? 'Ocultar contraseña' : 'Mostrar contraseña'}
+              className={`absolute top-1/2 right-1.5 min-h-8 -translate-y-1/2 rounded-control px-inset py-tight text-meta font-semibold transition-colors hover:text-text ${
+                revealed ? 'text-accent' : 'text-text-2'
+              }`}
+            >
+              {revealed ? 'Ocultar' : 'Mostrar'}
+            </button>
+          )}
         </div>
       ) : (
         control

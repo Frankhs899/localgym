@@ -1,8 +1,10 @@
 import { useEffect, useState } from 'react'
+import { useLocation, useNavigate } from 'react-router'
 import { api } from '../api.js'
 import { useAuth } from '../auth-context.js'
 import PageShell from '../components/PageShell.jsx'
 import { Field } from '../components/field.jsx'
+import { SOCIOS_WRITE_ROLES } from '../sections.js'
 
 // T11 · listing only (S1, S20, S24, S27). Search, accent/case folding, ordering
 // and the 15-row page size belong to the backend: this screen sends `q` and
@@ -94,7 +96,10 @@ function StateBox({ title, children }) {
 
 export default function Socios() {
   const { user } = useAuth()
-  const readOnly = user.role === 'profesor'
+  const readOnly = !SOCIOS_WRITE_ROLES.includes(user.role)
+  const navigate = useNavigate()
+  const { state: locationState } = useLocation()
+  const created = locationState?.created
   const [query, setQuery] = useState('')
   // `null` means "the first page of this query"; a string is a `next`/`previous`
   // URL handed back by the API, never a page number invented by the client.
@@ -150,6 +155,39 @@ export default function Socios() {
 
   return (
     <PageShell title="Socios" wide>
+      {/* The alta hands the outcome here through navigation state: the detail
+          screen is a later unit, so the listing is the visible landing place. */}
+      {created && (
+        <div
+          role="status"
+          className="-mt-2 flex items-start gap-inset rounded-control border border-line-strong bg-panel-2 px-inset py-stack text-meta text-text-2"
+        >
+          <svg
+            aria-hidden="true"
+            width="14"
+            height="14"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="2"
+            strokeLinecap="round"
+            className="mt-px flex-none text-text"
+          >
+            <path d="M4 12.5l5 5L20 6.5" />
+          </svg>
+          <span>
+            <b className="font-semibold text-text">Socio creado:</b>{' '}
+            {created.name}
+            {created.document && (
+              <>
+                {' · '}
+                <span className="font-mono tabular-nums">{created.document}</span>
+              </>
+            )}
+          </span>
+        </div>
+      )}
+
       {results && (
         <p className="-mt-2 font-mono text-meta text-muted">
           {results.count} socios coinciden
@@ -179,7 +217,7 @@ export default function Socios() {
           <div className="flex flex-wrap items-center gap-inset md:ml-auto">
             <button
               type="button"
-              title="Alta de socio — disponible próximamente"
+              onClick={() => navigate('/socios/nuevo')}
               className="min-h-[36px] rounded-control bg-accent px-inset py-tight text-body font-semibold text-accent-ink transition-colors hover:bg-accent-hover"
             >
               Nuevo socio
