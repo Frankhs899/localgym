@@ -7,6 +7,7 @@ import Login from './pages/Login.jsx'
 import Perfil from './pages/Perfil.jsx'
 import Section from './pages/Section.jsx'
 import SinPermiso from './pages/SinPermiso.jsx'
+import Socios from './pages/Socios.jsx'
 import { SECTIONS } from './sections.js'
 
 // Cold-boot placeholder, painted on the system's canvas: it is the first thing the
@@ -71,7 +72,11 @@ export default function App() {
                 path={section.path}
                 element={
                   <RequireRoles roles={section.roles}>
-                    <Section section={section} />
+                    {section.path === '/socios' ? (
+                      <Socios />
+                    ) : (
+                      <Section section={section} />
+                    )}
                   </RequireRoles>
                 }
               />
