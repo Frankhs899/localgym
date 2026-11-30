@@ -47,6 +47,9 @@ export function Field({
   invalid = false,
   errorId,
   error,
+  // Extra reading for a control that also explains its state (the read-only
+  // document field). Merged with the error id, never a replacement for it.
+  describedBy,
   revealed = false,
   onToggleReveal,
   // `select` is the artboard's parentesco control: the same label, border,
@@ -60,7 +63,10 @@ export function Field({
   // The reveal control is opt-in: a password field passes a handler, and the field
   // owns the `type` its state flips.
   const reveal = typeof onToggleReveal === 'function'
-  const describedBy = invalid && errorId ? errorId : undefined
+  const described = [invalid && errorId ? errorId : null, describedBy]
+    .filter(Boolean)
+    .join(' ')
+  const describedByAttribute = described || undefined
 
   const controlClass = `${fieldClass} ${
     reveal ? `${revealPadding} ` : ''
@@ -71,7 +77,7 @@ export function Field({
         {...inputProps}
         id={id}
         aria-invalid={invalid || undefined}
-        aria-describedby={describedBy}
+        aria-describedby={describedByAttribute}
         className={controlClass}
       >
         {children}
@@ -82,7 +88,7 @@ export function Field({
         id={id}
         type={reveal ? (revealed ? 'text' : 'password') : type}
         aria-invalid={invalid || undefined}
-        aria-describedby={describedBy}
+        aria-describedby={describedByAttribute}
         className={controlClass}
       />
     )

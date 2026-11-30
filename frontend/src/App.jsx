@@ -9,7 +9,8 @@ import Section from './pages/Section.jsx'
 import SinPermiso from './pages/SinPermiso.jsx'
 import Socios from './pages/Socios.jsx'
 import SociosAlta from './pages/SociosAlta.jsx'
-import { SECTIONS, SOCIOS_WRITE_ROLES } from './sections.js'
+import SocioDetalle from './pages/SocioDetalle.jsx'
+import { ALL_ROLES, SECTIONS, SOCIOS_WRITE_ROLES } from './sections.js'
 
 // Cold-boot placeholder, painted on the system's canvas: it is the first thing the
 // screen shows and it used to flash a light `slate-100` surface on a dark app (the
@@ -68,12 +69,22 @@ export default function App() {
           <Route element={<ProtectedShell />}>
             <Route path="/" element={<Home />} />
             {/* S24: the form is a write route; profesor never sees it, even by
-                typing the URL. The detail screen belongs to a later unit. */}
+                typing the URL. */}
             <Route
               path="/socios/nuevo"
               element={
                 <RequireRoles roles={SOCIOS_WRITE_ROLES}>
                   <SociosAlta />
+                </RequireRoles>
+              }
+            />
+            {/* The ficha is a read route for all three roles; its write
+                affordances are decided inside the screen. */}
+            <Route
+              path="/socios/:pk"
+              element={
+                <RequireRoles roles={ALL_ROLES}>
+                  <SocioDetalle />
                 </RequireRoles>
               }
             />

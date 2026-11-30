@@ -3,14 +3,15 @@ import { useLocation, useNavigate } from 'react-router'
 import { api } from '../api.js'
 import { useAuth } from '../auth-context.js'
 import PageShell from '../components/PageShell.jsx'
+import StateBadge from '../components/StateBadge.jsx'
 import { Field } from '../components/field.jsx'
 import { SOCIOS_WRITE_ROLES } from '../sections.js'
 
 // T11 · listing only (S1, S20, S24, S27). Search, accent/case folding, ordering
 // and the 15-row page size belong to the backend: this screen sends `q` and
 // follows the `next`/`previous` URLs in DRF's envelope, and never filters or
-// re-matches the rows it receives. The alta, detalle y baja screens stay as the
-// placeholders the next units will wire.
+// re-matches the rows it receives. A row (and each of its actions) opens the
+// member's ficha; the edit and baja controls live on that screen.
 
 const PAGE_SIZE = 15
 
@@ -26,34 +27,6 @@ function pageNumberOf(url) {
   } catch {
     return 1
   }
-}
-
-function StateBadge({ active }) {
-  return (
-    <span
-      className={[
-        'inline-flex items-center gap-tight rounded-pill border px-inset py-tight',
-        'text-meta font-semibold whitespace-nowrap',
-        active
-          ? 'border-ok-line bg-ok-bg text-ok-text'
-          : 'border-off-line bg-off-bg text-off-text',
-      ].join(' ')}
-    >
-      <svg
-        aria-hidden="true"
-        width="11"
-        height="11"
-        viewBox="0 0 12 12"
-        fill="none"
-        stroke="currentColor"
-        strokeWidth="2"
-        className="flex-none"
-      >
-        {active ? <path d="M2 6.5l2.5 2.5L10 3.5" /> : <path d="M2.5 6h7" />}
-      </svg>
-      {active ? 'Activo' : 'Inactivo'}
-    </span>
-  )
 }
 
 // The artboard's mobile card labels come from `data-label` through a CSS
@@ -330,7 +303,15 @@ export default function Socios() {
                 {results.results.map((member) => (
                   <tr
                     key={member.id}
-                    className="border-b border-line hover:bg-panel max-[700px]:mb-stack max-[700px]:block max-[700px]:rounded-panel max-[700px]:border max-[700px]:bg-panel max-[700px]:p-inset"
+                    tabIndex={0}
+                    onClick={() => navigate(`/socios/${member.id}`)}
+                    onKeyDown={(event) => {
+                      if (event.key === 'Enter' || event.key === ' ') {
+                        event.preventDefault()
+                        navigate(`/socios/${member.id}`)
+                      }
+                    }}
+                    className="cursor-pointer border-b border-line hover:bg-panel max-[700px]:mb-stack max-[700px]:block max-[700px]:rounded-panel max-[700px]:border max-[700px]:bg-panel max-[700px]:p-inset"
                   >
                     <th
                       scope="row"
@@ -375,18 +356,26 @@ export default function Socios() {
                         className={`p-inset text-right align-middle max-[700px]:text-left ${mobileLabel} ${mobileCell}`}
                       >
                         <div className="flex justify-end gap-tight max-[700px]:justify-between">
-                          {/* Placeholders: the alta, detalle y baja screens arrive
-                              in the next units. */}
+                          {/* Both actions land on the ficha: editing and the
+                              baja modal belong to that screen, not here. */}
                           <button
                             type="button"
-                            title="Edición — disponible próximamente"
+                            title="Editar la ficha"
+                            onClick={(event) => {
+                              event.stopPropagation()
+                              navigate(`/socios/${member.id}`)
+                            }}
                             className="rounded-control border border-line-strong px-inset py-tight text-meta font-semibold text-text transition-colors hover:bg-panel-2"
                           >
                             Editar
                           </button>
                           <button
                             type="button"
-                            title="Baja — disponible próximamente"
+                            title="Dar de baja desde la ficha"
+                            onClick={(event) => {
+                              event.stopPropagation()
+                              navigate(`/socios/${member.id}`)
+                            }}
                             className="rounded-control border border-danger px-inset py-tight text-meta font-semibold text-danger transition-colors hover:bg-panel-2"
                           >
                             Dar de baja
