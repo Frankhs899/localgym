@@ -8,6 +8,7 @@ unique email among non-empty values (S17/S31), age (S18) and a complete
 emergency contact (S19).
 """
 
+from django.urls import reverse
 from rest_framework import serializers
 from rest_framework.exceptions import PermissionDenied
 from rest_framework.fields import empty
@@ -39,6 +40,10 @@ ADULT_MESSAGE = 'Member must be at least 18 years old.'
 class MemberSerializer(serializers.ModelSerializer):
     """Validation and representation of a member (S22 audit included)."""
 
+    # The photo is read-only here: bytes are written only by the dedicated
+    # authenticated endpoint, which also owns the URL representation (S21).
+    photo = serializers.SerializerMethodField()
+
     # Declared explicitly so the per-type length rules below produce their
     # own messages instead of DRF's generic max-length error.
     document_number = serializers.CharField(
@@ -64,6 +69,7 @@ class MemberSerializer(serializers.ModelSerializer):
             'emergency_contact_phone',
             'emergency_contact_relationship',
             'is_active',
+            'photo',
             'created_by',
             'created_at',
             'updated_by',
@@ -193,6 +199,11 @@ class MemberSerializer(serializers.ModelSerializer):
                 self.warnings['phone'] = [PHONE_WARNING_MESSAGE]
 
         return attrs
+
+    def get_photo(self, member):
+        if not member.photo:
+            return None
+        return reverse('member-photo', args=[member.pk])
 
     def request_user(self):
         request = self.context.get('request')

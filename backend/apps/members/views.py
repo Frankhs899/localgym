@@ -8,14 +8,23 @@ The list action adds normalized search and fixed-size pagination (S20/S29).
 
 import unicodedata
 
-from django.http import Http404
+from django.http import FileResponse, Http404
 from rest_framework import status, viewsets
-from rest_framework.exceptions import NotFound
+from rest_framework.decorators import action
+from rest_framework.exceptions import NotFound, ValidationError
 from rest_framework.pagination import PageNumberPagination
 from rest_framework.response import Response
 
 from apps.accounts.permissions import RoleRequired
 from apps.members.models import Member, normalize_document_number
+from apps.members.photos import (
+    MAX_UPLOAD_BYTES,
+    PHOTO_REQUIRED_MESSAGE,
+    UPLOAD_TOO_LARGE_MESSAGE,
+    PhotoError,
+    process_photo,
+    replace_member_photo,
+)
 from apps.members.serializers import MemberSerializer
 
 SEARCH_PARAM = 'q'
@@ -93,6 +102,28 @@ class MemberViewSet(viewsets.ModelViewSet):
             return super().get_object()
         except Http404:
             raise NotFound(RoleRequired.message) from None
+
+    @action(detail=True, methods=['get', 'post'], url_path='photo')
+    def photo(self, request, pk=None):
+        """Authenticated download / role-gated upload for one photo (S21/S24)."""
+        member = self.get_object()
+        if request.method == 'GET':
+            if not member.photo:
+                raise NotFound(RoleRequired.message)
+            return FileResponse(member.photo.open('rb'), content_type='image/jpeg')
+
+        upload = request.FILES.get('photo')
+        if upload is None:
+            raise ValidationError({'photo': [PHOTO_REQUIRED_MESSAGE]})
+        if upload.size > MAX_UPLOAD_BYTES:
+            raise ValidationError({'photo': [UPLOAD_TOO_LARGE_MESSAGE]})
+        try:
+            encoded = process_photo(upload.read())
+        except PhotoError as exc:
+            raise ValidationError({'photo': [str(exc)]}) from exc
+
+        replace_member_photo(member, encoded, request.user)
+        return Response(self.get_serializer(member).data)
 
     def create(self, request, *args, **kwargs):
         serializer = self.get_serializer(data=request.data)
