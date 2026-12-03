@@ -14,11 +14,11 @@ Branch: `issue/agents-guidance` · Source request: L1
 
 ## Tasks
 
-- T1 — root AGENTS.md: global instructions, lazy-loading protocol, roster (S3, S4) — commit:
-- T2 — backend/AGENTS.md (S1, S2) — commit:
-- T3 — frontend/AGENTS.md (S1, S2) — commit:
-- T4 — design/AGENTS.md (S1, S2) — commit:
-- T5 — docs/AGENTS.md (S1, S2) — commit:
+- T1 — root AGENTS.md: global instructions, lazy-loading protocol, roster (S3, S4) — commit: eae4482
+- T2 — backend/AGENTS.md (S1, S2) — commit: eae4482
+- T3 — frontend/AGENTS.md (S1, S2) — commit: eae4482
+- T4 — design/AGENTS.md (S1, S2) — commit: eae4482
+- T5 — docs/AGENTS.md (S1, S2) — commit: eae4482
 
 ## Log
 
