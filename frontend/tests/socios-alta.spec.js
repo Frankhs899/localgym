@@ -165,9 +165,9 @@ test('S8/S16/S19 · backend field errors land beside their own field and typed v
     respond(
       {
         document_number: [
-          'A member with this document type and number already exists.',
+          'Ya existe un socio con este tipo y número de documento.',
         ],
-        birth_date: ['Member must be at least 18 years old.'],
+        birth_date: ['El socio debe tener al menos 18 años.'],
       },
       400,
     )
@@ -180,9 +180,9 @@ test('S8/S16/S19 · backend field errors land beside their own field and typed v
   const docError = page.locator('#socios-numdoc-error')
   const dateError = page.locator('#socios-fnac-error')
   await expect(docError).toHaveText(
-    'A member with this document type and number already exists.',
+    'Ya existe un socio con este tipo y número de documento.',
   )
-  await expect(dateError).toHaveText('Member must be at least 18 years old.')
+  await expect(dateError).toHaveText('El socio debe tener al menos 18 años.')
   await expect(page.getByRole('alert')).toHaveCount(2)
   expect(await page.locator('#socios-numdoc').getAttribute('aria-describedby')).toBe(
     'socios-numdoc-error',
@@ -209,7 +209,7 @@ test('S16 · a duplicate-phone warning is a visible non-blocking notice, not a f
     posted.push(route.request().postDataJSON())
     respond(
       createdMember({
-        warnings: { phone: ['Another member already uses this phone number.'] },
+        warnings: { phone: ['Otro socio ya usa este número de teléfono.'] },
       }),
     )
   })

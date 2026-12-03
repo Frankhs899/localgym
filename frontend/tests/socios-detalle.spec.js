@@ -372,8 +372,8 @@ test('S23 · a backend 403 is shown on the document fields, never as a generic f
   const patches = []
   await boot(page, 'recepcion')
   await stubDetailError(page, patches, 403, {
-    document_number: ['Only an administrator can change the document number.'],
-    document_type: ['Only an administrator can change the document type.'],
+    document_number: ['Solo un administrador puede cambiar el número de documento.'],
+    document_type: ['Solo un administrador puede cambiar el tipo de documento.'],
   })
   await stubPhoto(page, { getStatus: 404 })
 
@@ -384,8 +384,8 @@ test('S23 · a backend 403 is shown on the document fields, never as a generic f
 
   const numberError = page.locator('#socios-detalle-docnum-error')
   const typeError = page.locator('#socios-detalle-tipodoc-error')
-  await expect(numberError).toHaveText('Only an administrator can change the document number.')
-  await expect(typeError).toHaveText('Only an administrator can change the document type.')
+  await expect(numberError).toHaveText('Solo un administrador puede cambiar el número de documento.')
+  await expect(typeError).toHaveText('Solo un administrador puede cambiar el tipo de documento.')
   expect(await page.locator('#socios-detalle-docnum').getAttribute('aria-invalid')).toBe('true')
   expect(await page.locator('#socios-detalle-tipodoc-ro').getAttribute('aria-invalid')).toBe('true')
   await expect(page.getByRole('alert')).toHaveCount(2)
@@ -411,7 +411,13 @@ test('S4/S15 · the baja modal owns its scrim, inerts the background and closes 
   await expect(dialog).toBeVisible()
   await expect(dialog).toHaveAttribute('aria-modal', 'true')
   await expect(dialog.getByRole('heading', { name: /Dar de baja a Juana Pinzón Ardila/ })).toBeVisible()
-  await expect(dialog.getByText('inactivo', { exact: false })).toBeVisible()
+  await expect(
+    dialog.getByText(
+      'El socio pasa a inactivo y sigue apareciendo en el listado con su estado. La foto y sus datos se conservan.',
+      { exact: true },
+    ),
+  ).toBeVisible()
+  await expect(dialog.getByText('puede volverse a activar', { exact: false })).toHaveCount(0)
   await expect(page.getByText('eliminar', { exact: false })).toHaveCount(0)
 
   const veil = page.locator('.baja-scrim')
@@ -485,6 +491,8 @@ test('S24 · profesor reads the ficha with no edit, photo or baja affordance', a
   await openDetail(page)
   await expect(page.getByRole('heading', { name: 'Juana Pinzón Ardila' })).toBeVisible()
   await expect(page.getByText('Rol profesor: solo lectura.', { exact: false })).toBeVisible()
+  await expect(page.getByText('Podés consultar el listado y la ficha.', { exact: false })).toBeVisible()
+  await expect(page.getByText('Puedes consultar', { exact: false })).toHaveCount(0)
   await expect(page.getByRole('button', { name: 'Editar datos' })).toHaveCount(0)
   await expect(page.getByRole('button', { name: 'Dar de baja' })).toHaveCount(0)
   await expect(page.getByRole('button', { name: 'Reemplazar foto' })).toHaveCount(0)

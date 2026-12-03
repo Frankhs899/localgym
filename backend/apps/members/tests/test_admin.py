@@ -78,7 +78,7 @@ class MemberAdminWriteTests(TestCase):
         response = self.client.post(url, admin_change_data(self.member, document_number='BADDOC'))
         self.assertEqual(response.status_code, 200)
         self.assertContains(
-            response, 'CC document numbers must be 5 to 10 digits.'
+            response, 'El número de documento CC debe tener entre 5 y 10 dígitos.'
         )
         stored = Member.objects.get(pk=self.member.pk)
         self.assertEqual(stored.document_number, '12345')

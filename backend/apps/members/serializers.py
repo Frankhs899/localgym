@@ -26,15 +26,15 @@ from apps.members.models import (
     normalize_phone_number,
 )
 
-ADMIN_ONLY_MESSAGE = 'Only an admin may change the document number.'
-ADMIN_ONLY_TYPE_MESSAGE = 'Only an admin may change the document type.'
-CREATE_IS_ACTIVE_MESSAGE = 'is_active cannot be set when creating a member.'
+ADMIN_ONLY_MESSAGE = 'Solo un administrador puede cambiar el número de documento.'
+ADMIN_ONLY_TYPE_MESSAGE = 'Solo un administrador puede cambiar el tipo de documento.'
+CREATE_IS_ACTIVE_MESSAGE = 'No se puede establecer el estado al crear un socio.'
 DUPLICATE_DOCUMENT_MESSAGE = (
-    'A member with this document type and number already exists.'
+    'Ya existe un socio con este tipo y número de documento.'
 )
-PHONE_WARNING_MESSAGE = 'Another member already uses this phone number.'
-DUPLICATE_EMAIL_MESSAGE = 'A member with this email already exists.'
-ADULT_MESSAGE = 'Member must be at least 18 years old.'
+PHONE_WARNING_MESSAGE = 'Otro socio ya usa este número de teléfono.'
+DUPLICATE_EMAIL_MESSAGE = 'Ya existe un socio con este correo electrónico.'
+ADULT_MESSAGE = 'El socio debe tener al menos 18 años.'
 
 
 class MemberSerializer(serializers.ModelSerializer):
@@ -46,12 +46,7 @@ class MemberSerializer(serializers.ModelSerializer):
 
     # Declared explicitly so the per-type length rules below produce their
     # own messages instead of DRF's generic max-length error.
-    document_number = serializers.CharField(
-        error_messages={
-            'required': 'This field is required.',
-            'blank': 'This field may not be blank.',
-        }
-    )
+    document_number = serializers.CharField()
 
     class Meta:
         model = Member
@@ -85,25 +80,6 @@ class MemberSerializer(serializers.ModelSerializer):
         # The model constraint is checked below so a duplicate is a field
         # error on document_number, not a non_field_errors validator message.
         validators = []
-        extra_kwargs = {
-            field: {
-                'error_messages': {
-                    'required': 'This field is required.',
-                    'blank': 'This field may not be blank.',
-                }
-            }
-            for field in (
-                'first_name',
-                'last_name',
-                'document_type',
-                'phone',
-                'birth_date',
-                'emergency_contact_first_name',
-                'emergency_contact_last_name',
-                'emergency_contact_phone',
-                'emergency_contact_relationship',
-            )
-        }
 
     def run_validation(self, data=empty):
         # Warnings are non-blocking (S16): the view copies them into the

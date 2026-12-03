@@ -139,8 +139,8 @@ function BajaModal({ name, cancelRef, busy, error, onCancel, onConfirm }) {
           ¿Dar de baja a {name}?
         </h2>
         <p id="socio-baja-copia" className="mb-group text-body text-text-2">
-          El socio pasa a inactivo y sale del listado de activos. La foto y sus datos
-          se conservan; puede volverse a activar desde esta misma ficha.
+          El socio pasa a inactivo y sigue apareciendo en el listado con su estado.
+          La foto y sus datos se conservan.
         </p>
         {error && (
           <FieldError id="socio-baja-error" messages={error} className="mb-group" />
@@ -439,9 +439,8 @@ export default function SocioDetalle() {
 
       {!canWrite && (
         <p className="mt-group rounded-control border border-l-[3px] border-line-strong border-l-accent bg-panel px-inset py-stack text-meta text-text-2">
-          <b className="font-semibold text-text">Rol profesor: solo lectura.</b> Puedes
-          consultar la ficha; las acciones de escritura están deshabilitadas para este
-          rol.
+          <b className="font-semibold text-text">Rol profesor: solo lectura.</b> Podés
+          consultar el listado y la ficha.
         </p>
       )}
 

@@ -91,7 +91,7 @@ class CorrectionRegressionProbes(TestCase):
                 document_number='99888', is_active=value))
             self.assertEqual(response.status_code, 400)
             self.assertEqual(response.json(), {
-                'is_active': ['is_active cannot be set when creating a member.']})
+                'is_active': ['No se puede establecer el estado al crear un socio.']})
         self.assertEqual(Member.objects.count(), before)
 
     def test_s25_admin_rejects_baddoc_for_cc(self):
@@ -101,7 +101,8 @@ class CorrectionRegressionProbes(TestCase):
             reverse('admin:members_member_change', args=[self.member.pk]),
             self.admin_form(self.member, document_number='BADDOC'))
         self.assertEqual(response.status_code, 200)
-        self.assertContains(response, 'CC document numbers must be 5 to 10 digits.')
+        self.assertContains(
+            response, 'El número de documento CC debe tener entre 5 y 10 dígitos.')
         self.assertEqual(self.snapshot(), before)
 
     def test_s14_s23_type_only_patch_is_field_403_and_row_unchanged(self):
@@ -109,7 +110,7 @@ class CorrectionRegressionProbes(TestCase):
         response = self.send(self.reception, 'patch', {'document_type': 'CE'})
         self.assertEqual(response.status_code, 403)
         self.assertEqual(response.json(), {
-            'document_type': ['Only an admin may change the document type.']})
+            'document_type': ['Solo un administrador puede cambiar el tipo de documento.']})
         self.assertEqual(self.snapshot(), before)
 
     def test_s23_unchanged_document_pair_still_succeeds(self):
@@ -129,7 +130,8 @@ class CorrectionRegressionProbes(TestCase):
             late = self.send(self.admin, 'post', payload(
                 document_number='77777', birth_date='2004-02-29'))
         self.assertEqual(early.status_code, 400)
-        self.assertEqual(early.json(), {'birth_date': ['Member must be at least 18 years old.']})
+        self.assertEqual(
+            early.json(), {'birth_date': ['El socio debe tener al menos 18 años.']})
         self.assertEqual(late.status_code, 201)
 
     def test_s18_leap_day_cutoff_is_clamped_to_february_28(self):

@@ -41,7 +41,7 @@ class MemberAdmin(admin.ModelAdmin):
         actions.pop('delete_selected', None)
         return actions
 
-    @admin.action(description='Deactivate selected members')
+    @admin.action(description='Dar de baja a los socios seleccionados')
     def deactivate_members(self, request, queryset):
         """Route admin bajas through the model method with the actor (S25)."""
         count = 0
@@ -51,6 +51,6 @@ class MemberAdmin(admin.ModelAdmin):
                 count += 1
         self.message_user(
             request,
-            f'Deactivated {count} member(s).',
+            f'Se dieron de baja {count} socios.',
             level=messages.SUCCESS,
         )

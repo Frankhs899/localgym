@@ -85,15 +85,18 @@ test('S20 · an empty or whitespace-only query shows the type-to-search state an
   })
 
   await page.goto('/socios')
-  await expect(page.getByRole('heading', { name: 'Escribe para buscar' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Escribí para buscar' })).toBeVisible()
   await expect(
-    page.getByText('La búsqueda vacía no devuelve resultados.', { exact: false }),
+    page.getByText(
+      'La búsqueda vacía no devuelve resultados. Escribí al menos una letra de un nombre, apellidos o documento.',
+      { exact: true },
+    ),
   ).toBeVisible()
   await expect(page.getByRole('table')).toHaveCount(0)
   expect(calls).toEqual([])
 
   await openSearch(page).fill('   ')
-  await expect(page.getByRole('heading', { name: 'Escribe para buscar' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Escribí para buscar' })).toBeVisible()
   await expect(page.getByRole('table')).toHaveCount(0)
   expect(calls).toEqual([])
 })
@@ -220,6 +223,10 @@ test('S24 · profesor reads the listing without write affordances, recepción se
       await expect(
         page.getByText('Rol profesor: solo lectura.', { exact: false }),
       ).toBeVisible()
+      await expect(
+        page.getByText('Podés consultar el listado y la ficha.', { exact: false }),
+      ).toBeVisible()
+      await expect(page.getByText('Puedes consultar', { exact: false })).toHaveCount(0)
       await expect(page.getByRole('button', { name: /Nuevo socio/ })).toHaveCount(0)
       await expect(page.getByRole('button', { name: 'Editar' })).toHaveCount(0)
       await expect(page.getByRole('button', { name: 'Dar de baja' })).toHaveCount(0)
@@ -246,12 +253,18 @@ test('S20 · no matches gives its own empty state and clears back to the type-to
     page.getByRole('heading', { name: /Ningún socio coincide con/ }),
   ).toBeVisible()
   await expect(page.getByText('“zuluaga”')).toBeVisible()
+  await expect(
+    page.getByText(
+      'Revisá si hay tildes omitidas o probá con el apellido en vez del nombre. La búsqueda ignora acentos y mayúsculas.',
+      { exact: true },
+    ),
+  ).toBeVisible()
   await expect(page.getByRole('table')).toHaveCount(0)
   await expect(page.getByRole('button', { name: 'Limpiar búsqueda y filtros' })).toBeVisible()
 
   await page.getByRole('button', { name: 'Limpiar búsqueda y filtros' }).click()
   await expect(openSearch(page)).toHaveValue('')
-  await expect(page.getByRole('heading', { name: 'Escribe para buscar' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Escribí para buscar' })).toBeVisible()
 })
 
 test('S1 · a failing API request is visible instead of an empty listing', async ({
