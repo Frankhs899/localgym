@@ -1,47 +1,46 @@
-# design/AGENTS.md — Sistema de diseño
+# design/AGENTS.md — Design system
 
-Guía del componente `design/`. Reglas y contexto globales: leé `../AGENTS.md`
-al arrancar la tarea.
+Guide for the `design/` component. Global rules and context: read
+`../AGENTS.md` when starting the task.
 
-## Propósito y límites
+## Purpose and boundaries
 
-- Fuente de verdad del sistema visual y de los artboards HTML de los que se
-  construye la UI real; `design/system.md` es la autoridad.
-- `design/design-system/*.html` son los artboards; `design/tools/probe.mjs`
-  los mide y así cualquiera puede reproducir sus números.
+- Source of truth for the visual system and the HTML artboards the real UI is
+  built from; `design/system.md` is the authority.
+- `design/design-system/*.html` are the artboards; `design/tools/probe.mjs`
+  measures them so anyone can reproduce its numbers.
 
-## Estructura
+## Structure
 
-- `system.md` — tokens y decisiones del sistema visual.
-- `system.html` — tablero de presentación del sistema de diseño.
+- `system.md` — tokens and decisions of the visual system.
+- `system.html` — presentation dashboard for the design system.
 - `design-system/` — artboards (`01-command-dark.html` … `07-socio-detalle.html`),
-  `shell.js`, metadatos del canvas (`comments.json`, `handoffs.json`,
-  `layout.json`, `parts.json`, `design.json`) y self-checks auxiliares
-  (`07-checks.mjs`, `08-probe-selftest.mjs`), con capturas en `.screenshots/`.
-- `tools/probe.mjs` — sonda de medición (headless Chrome).
-- `references/` — material de referencia visual.
+  `shell.js`, canvas metadata (`comments.json`, `handoffs.json`, `layout.json`,
+  `parts.json`, `design.json`) and auxiliary self-checks (`07-checks.mjs`,
+  `08-probe-selftest.mjs`), with screenshots in `.screenshots/`.
+- `tools/probe.mjs` — measuring probe (headless Chrome).
+- `references/` — visual reference material.
 
-## Convenciones locales
+## Local conventions
 
-- Cada número que afirma `system.md` tiene que ser reproducible con
-  `tools/probe.mjs`: si el número cambia, cambia la medición, no al revés.
-- Los artboards llevan pantallas de estado (foco, error, deshabilitado…), no
-  solo el estado ideal.
-- `comments.json` y `handoffs.json` son metadatos del canvas, no código del
-  producto.
+- Every number `system.md` asserts must be reproducible with `tools/probe.mjs`:
+  if the number changes, the measurement changes, not the other way around.
+- Artboards carry state screens (focus, error, disabled…), not just the ideal
+  state.
+- `comments.json` and `handoffs.json` are canvas metadata, not product code.
 
-## Comandos
+## Commands
 
-Desde la raíz del repo:
+From the repo root:
 
 - `node design/tools/probe.mjs design/design-system/02-neutral-signal.html`
-  — imprime las medidas del artboard; acepta un ancho opcional como segundo
-  argumento (por defecto 1440 px) y `CHROME=/ruta/a/chrome` si falla la
-  autodetección.
+  — prints the artboard's measurements; accepts an optional width as second
+  argument (default 1440 px) and `CHROME=/path/to/chrome` if autodetection
+  fails.
 
 ## Interfaces
 
-- `frontend/` implementa estos artboards de `system.md`; su
-  `tests/design-contract.spec.js` re-mide los mismos valores que esta sonda.
-- Un cambio acá puede romper directo la suite de `frontend/`: deslizá las
-  mediciones nuevas con esa suite en mente.
+- `frontend/` implements these artboards from `system.md`; its
+  `tests/design-contract.spec.js` re-measures the same values as this probe.
+- A change here can break the `frontend/` suite directly: slide the new
+  measurements in with that suite in mind.

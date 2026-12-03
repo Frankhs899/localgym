@@ -1,34 +1,34 @@
-# docs/AGENTS.md — Documentación
+# docs/AGENTS.md — Documentation
 
-Guía del componente `docs/`. Reglas y contexto globales: leé `../AGENTS.md`
-al arrancar la tarea.
+Guide for the `docs/` component. Global rules and context: read `../AGENTS.md`
+when starting the task.
 
-## Propósito y límites
+## Purpose and boundaries
 
-- Documentación humana, las tres especificaciones del proyecto:
-  - `product-brief.md`: visión, alcance del MVP y fases.
-  - `installation.md`: instalación en la PC del gimnasio.
-  - `roles-permisos.md`: matriz de roles y permisos que ambos componentes
-    deben obedecer (`backend/` la realiza, `frontend/` la refleja en su UI).
+- Human documentation, the project's three specifications:
+  - `product-brief.md`: vision, MVP scope, and phases.
+  - `installation.md`: installation on the gym PC.
+  - `roles-permisos.md`: roles and permissions matrix both components must obey
+    (`backend/` implements it, `frontend/` reflects it in its UI).
 
-## Convenciones locales
+## Local conventions
 
-- En español, como todo el repo.
-- `installation.md` se redacta para un dueño de gimnasio no-técnico: sin
-  tecnicismos, pasos numerados y copiables.
-- `installation.md` tiene que reflejar `scripts/start_server.bat` y las
-  variables de entorno reales (`LOCALGYM_*`): si una cambia, cambian ambos,
-  en la misma unidad de trabajo.
+- This directory itself stays in Spanish, like the rest of the repo's documents.
+- `installation.md` is written for a non-technical gym owner: no jargon,
+  numbered, copyable steps.
+- `installation.md` must reflect `scripts/start_server.bat` and the real
+  environment variables (`LOCALGYM_*`): if one changes, both change, in the
+  same unit of work.
 
-## Comandos
+## Commands
 
-- Este componente no tiene build ni tests: nada que correr. Su verificación
-  es que el paso documentado siga siendo verdad en el código; si tocás algo
-  que el doc describe, probá ese paso en la máquina antes de dar el cambio
-  por terminado.
+- This component has no build and no tests: nothing to run. Its verification is
+  that the documented step still holds true in the code; if you touch something
+  a doc describes, test that step on the machine before considering the change
+  done.
 
 ## Interfaces
 
-- Es la autoridad que siguen `backend/` y `frontend/`; si un cambio de código
-  modifica un flujo documentado, una variable del `.env` o la matriz de
-  permisos, el doc correspondiente cambia en la misma unidad de trabajo.
+- It is the authority `backend/` and `frontend/` follow: if a code change
+  modifies a documented flow, an `.env` variable, or the permissions matrix,
+  the matching doc changes in the same unit of work.

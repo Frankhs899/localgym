@@ -1,58 +1,55 @@
-# backend/AGENTS.md — API Django
+# backend/AGENTS.md — Django API
 
-Guía del componente `backend/`. Reglas y contexto globales: leé `../AGENTS.md`
-al arrancar la tarea.
+Guide for the `backend/` component. Global rules and context: read
+`../AGENTS.md` when starting the task.
 
-## Propósito y límites
+## Purpose and boundaries
 
-- API REST con Django 5.2 + DRF; SQLite en `data/`, carpeta de datos
-  persistente fuera del directorio de la app (redirigible con
-  `LOCALGYM_DATA_DIR`).
-- Dueño del contrato de la API REST y de la sesión/CSRF que consume
+- REST API on Django 5.2 + DRF; SQLite under `data/`, a persistent data folder
+  outside the app directory (redirectable via `LOCALGYM_DATA_DIR`).
+- Owns the REST API contract and the session/CSRF that `frontend/` consumes.
+- Also serves the compiled SPA (`frontend/dist/`) via WhiteNoise in a single
+  process (waitress): the coupling ends there, all UI logic belongs to
   `frontend/`.
-- Sirve también la SPA compilada (`frontend/dist/`) vía WhiteNoise, en un
-  solo proceso (waitress): el acoplamiento termina ahí, toda la lógica de UI
-  es asunto de `frontend/`.
 
-## Estructura
+## Structure
 
-- `config/` — settings, urls (el catch-all de la SPA va SIEMPRE último),
-  `wsgi.py`/`asgi.py` y la vista que sirve `frontend/dist/`.
-- `apps/accounts/` — sesión, roles y permisos; enforcement fail-closed: un
-  recurso no declarado responde el mismo 404 que un recurso inexistente.
-- `apps/members/` — socios: serializers, fotos (lifecycle con issue abierta
-  #63: no lo implementes sin ver el issue) y admin.
-- `apps/core/` — modelo base compartido.
-- `requirements.txt` (runtime) · `requirements-dev.txt` (herramientas).
-- `pyproject.toml` — solo configuración de ruff: línea 100, reglas E, F, I,
-  DJ, UP; migraciones exentas de E501 y DJ001.
+- `config/` — settings, urls (the SPA catch-all goes LAST, always), `wsgi.py`/
+  `asgi.py`, and the view serving `frontend/dist/`.
+- `apps/accounts/` — session, roles, permissions; fail-closed enforcement: an
+  undeclared resource responds with the same 404 as a nonexistent one.
+- `apps/members/` — members: serializers, photos (lifecycle with open issue
+  #63: don't implement it without reading the issue), and admin.
+- `apps/core/` — shared base model.
+- `requirements.txt` (runtime) · `requirements-dev.txt` (dev tooling).
+- `pyproject.toml` — ruff config only: line 100, rules E, F, I, DJ, UP;
+  migrations exempt from E501 and DJ001.
 
-## Convenciones locales
+## Local conventions
 
-- Settings fail-closed: `LOCALGYM_SECRET_KEY` no tiene valor por defecto.
-  Sin `backend/.env` (o la variable en el entorno) nada arranca, por diseño.
-  Otras variables: `LOCALGYM_DEBUG`, `LOCALGYM_ALLOWED_HOSTS`,
+- Fail-closed settings: `LOCALGYM_SECRET_KEY` has no default value. Without
+  `backend/.env` (or the variable in the environment) nothing boots, by design.
+  Other variables: `LOCALGYM_DEBUG`, `LOCALGYM_ALLOWED_HOSTS`,
   `LOCALGYM_DATA_DIR`.
-- Un `error_messages` literal en un serializer anula el catálogo `es` de
-  DRF y devuelve el mensaje sin traducir: el antipatrón verificado en
-  `odd/tasks/validaciones-es.md`. La copia de negocio se escribe directa
-  en español.
-- Tests en `apps/<app>/tests/` con el test runner de Django.
+- A literal `error_messages` in a serializer overrides DRF's `es` catalog and
+  returns the message untranslated: the verified antipattern in
+  `odd/tasks/validaciones-es.md`. Business copy is written directly in Spanish.
+- Tests live in `apps/<app>/tests/`, using the Django test runner.
 
-## Comandos
+## Commands
 
-Todos desde `backend/`:
+All from `backend/`:
 
-- `.venv/Scripts/python -m ruff check .` — lint limpio, requisito del job
-  `backend` del CI.
-- `.venv/Scripts/python manage.py test` — requiere `LOCALGYM_SECRET_KEY`
-  (la da el `backend/.env` local; el CI pasa una dummy): sin clave no
-  arranca, por diseño.
+- `.venv/Scripts/python -m ruff check .` — clean lint, required by the CI
+  `backend` job.
+- `.venv/Scripts/python manage.py test` — requires `LOCALGYM_SECRET_KEY`
+  (provided by the local `backend/.env`; CI passes a dummy): without it nothing
+  boots, by design.
 
 ## Interfaces
 
-- El contrato de la API REST se controla acá; `frontend/` lo consume solo vía
-  su `src/api.js`.
-- Autoridad de roles y permisos: `docs/roles-permisos.md` — el código realiza
-  esa matriz; ante divergencia se corrige uno de los dos.
-- Lifecycle de fotos de socios: issue abierta (#63).
+- The REST API contract is owned here; `frontend/` consumes it only through its
+  `src/api.js`.
+- Roles and permissions authority: `docs/roles-permisos.md` — the code
+  implements that matrix; on divergence, fix one of the two.
+- Member photo lifecycle: open issue (#63).

@@ -1,49 +1,47 @@
-# frontend/AGENTS.md — SPA React
+# frontend/AGENTS.md — React SPA
 
-Guía del componente `frontend/`. Reglas y contexto globales: leé
-`../AGENTS.md` al arrancar la tarea.
+Guide for the `frontend/` component. Global rules and context: read
+`../AGENTS.md` when starting the task.
 
-## Propósito y límites
+## Purpose and boundaries
 
-- SPA React 19 (JavaScript, sin TypeScript), Vite 8 + Tailwind 4, gestor pnpm.
-- Same-origin siempre: en desarrollo el dev server de Vite proxea `/api` y
-  `/admin` a `127.0.0.1:8000`; en producción Django sirve el `dist/` compilado.
+- React 19 SPA (JavaScript, no TypeScript), Vite 8 + Tailwind 4, pnpm manager.
+- Same-origin always: in development Vite's dev server proxies `/api` and
+  `/admin` to `127.0.0.1:8000`; in production Django serves the compiled `dist/`.
 
-## Estructura
+## Structure
 
-- `src/api.js` — cliente del contrato de sesión (fetch + CSRF) contra la API
-  de `backend/`.
-- `src/auth.jsx` · `src/auth-context.js` — sesión del staff en la SPA.
-- `src/components/` (`Shell`, `PageShell`, `StateBadge`, `field`) y
+- `src/api.js` — client for the session contract (fetch + CSRF) against the
+  `backend/` API.
+- `src/auth.jsx` · `src/auth-context.js` — staff session in the SPA.
+- `src/components/` (`Shell`, `PageShell`, `StateBadge`, `field`) and
   `src/pages/` (`Login`, `Socios`, `SociosAlta`, `SocioDetalle`, `Perfil`,
   `Home`, `Section`, `SinPermiso`) · `src/sections.js`.
-- `tests/` — sondas Playwright (`design-contract.spec.js` y specs de socios).
+- `tests/` — Playwright probes (`design-contract.spec.js` and member specs).
 - `vite.config.js` · `playwright.config.js` · `eslint.config.js`.
 
-## Convenciones locales
+## Local conventions
 
-- La copia de validación visible la escribe el backend: la SPA la pinta
-  tal cual, sin reescribirla ni traducirla (no hay mapas de mensajes); la
-  copia nueva de la UI va en español porque el producto es español.
-- Las sondas Playwright corren con `channel: 'chrome'` sobre el `vite build`
-  real, sin descargar navegadores; `pnpm test` compila siempre antes de
-  medir.
-- Las sondas de contrato de diseño re-miden los valores de `design/system.md`:
-  si cambiás un valor del sistema, cambia en `design/` y `frontend/` en el
-  mismo trabajo.
+- Visible validation copy is written by the backend: the SPA renders it as-is,
+  without rewriting or translating it (there are no message maps); new UI copy
+  goes in Spanish because the product is Spanish.
+- Playwright probes run with `channel: 'chrome'` against the real `vite build`,
+  without downloading browsers; `pnpm test` always builds before measuring.
+- Design-contract probes re-measure the values in `design/system.md`: if you
+  change a system value, change it on both `design/` and `frontend/` sides in
+  the same unit of work.
 
-## Comandos
+## Commands
 
-Todos desde `frontend/`:
+All from `frontend/`:
 
 - `pnpm lint` — ESLint.
-- `pnpm build` — el artefacto `dist/` que Django sirve en producción.
-- `pnpm test` — `vite build` + sondas Playwright en Chrome.
+- `pnpm build` — the `dist/` artifact Django serves in production.
+- `pnpm test` — `vite build` + Playwright probes in Chrome.
 
 ## Interfaces
 
-- La API se consume a través de `src/api.js`; el contrato lo posee
+- The API is consumed through `src/api.js`; the contract is owned by
   `backend/`.
-- El diseño se implementa desde `design/system.md` (autoridad) y sus
-  artboards; los valores cubiertos por sondas se re-miden en
-  `tests/design-contract.spec.js`.
+- Design is implemented from `design/system.md` (authoritative) and its
+  artboards; probed values are re-measured in `tests/design-contract.spec.js`.
