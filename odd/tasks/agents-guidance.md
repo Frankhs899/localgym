@@ -20,7 +20,7 @@ Branch: `issue/agents-guidance` · Source request: L1
 - T3 — frontend/AGENTS.md (S1, S2) — commit: eae4482
 - T4 — design/AGENTS.md (S1, S2) — commit: eae4482
 - T5 — docs/AGENTS.md (S1, S2) — commit: eae4482
-- T6 — rewrite the five AGENTS.md guides in English, reopening T1-T5 (S6) — commit:
+- T6 — rewrite the five AGENTS.md guides in English, reopening T1-T5 (S6) — commit: ce9a058
 
 ## Log
 
