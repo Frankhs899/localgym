@@ -201,15 +201,14 @@ export default function Socios() {
 
       {readOnly && (
         <p className="mx-stack my-group rounded-control border border-l-[3px] border-line-strong border-l-accent bg-panel px-inset py-stack text-meta text-text-2 md:mx-section">
-          <b className="font-semibold text-text">Rol profesor: solo lectura.</b> Puedes
-          consultar el listado; las acciones de escritura están deshabilitadas para
-          este rol.
+          <b className="font-semibold text-text">Rol profesor: solo lectura.</b> Podés
+          consultar el listado y la ficha.
         </p>
       )}
 
       {state.kind === 'empty' && (
-        <StateBox title="Escribe para buscar">
-          La búsqueda vacía no devuelve resultados. Escribe al menos una letra de un
+        <StateBox title="Escribí para buscar">
+          La búsqueda vacía no devuelve resultados. Escribí al menos una letra de un
           nombre, apellidos o documento.
         </StateBox>
       )}
@@ -256,7 +255,7 @@ export default function Socios() {
               Ningún socio coincide con <b>“{term}”</b>
             </h2>
             <p className="mx-auto mb-stack max-w-[52ch] text-body">
-              Revisa si hay tildes omitidas o prueba con el apellido en vez del
+              Revisá si hay tildes omitidas o probá con el apellido en vez del
               nombre. La búsqueda ignora acentos y mayúsculas.
             </p>
             <button
