@@ -27,11 +27,13 @@ from apps.members.tests._shared import MEMBERS_URL, NOT_FOUND_BODY, MemberApiTes
 
 PHOTO_URL = MEMBERS_URL + '{}/photo/'
 MAX_UPLOAD_BYTES = 5 * 1024 * 1024
-HEIC_MESSAGE = 'HEIC is not supported'
-SIZE_MESSAGE = 'Photo must not exceed 5 MB.'
-UNSUPPORTED_MESSAGE = 'Unsupported image format: HEIC is not supported; use JPEG, PNG or WebP.'
-TOO_LARGE_OUTPUT_MESSAGE = 'Processed photo must not exceed 5 MB.'
-BOMB_MESSAGE = 'Photo dimensions are too large to process.'
+HEIC_MESSAGE = 'no se admite HEIC'
+SIZE_MESSAGE = 'La foto no puede superar 5 MB.'
+UNSUPPORTED_MESSAGE = (
+    'Formato de imagen no soportado: no se admite HEIC; usá JPEG, PNG o WebP.'
+)
+TOO_LARGE_OUTPUT_MESSAGE = 'La foto procesada no puede superar 5 MB.'
+BOMB_MESSAGE = 'La foto tiene dimensiones demasiado grandes para procesarla.'
 
 
 def bomb_header_bytes(width=15000, height=15000):

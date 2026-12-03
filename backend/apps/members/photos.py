@@ -24,16 +24,16 @@ JPEG_QUALITY = 80
 ALLOWED_FORMATS = frozenset({'JPEG', 'PNG', 'WEBP'})
 METADATA_INFO_KEYS = ('exif', 'Raw profile type exif', 'xmp', 'XML:com.adobe.xmp')
 
-UPLOAD_TOO_LARGE_MESSAGE = 'Photo must not exceed 5 MB.'
-OUTPUT_TOO_LARGE_MESSAGE = 'Processed photo must not exceed 5 MB.'
+UPLOAD_TOO_LARGE_MESSAGE = 'La foto no puede superar 5 MB.'
+OUTPUT_TOO_LARGE_MESSAGE = 'La foto procesada no puede superar 5 MB.'
 # Pillow cannot decode HEIC. An undecodable upload may be HEIC, a malformed
 # file or something else entirely: the message names HEIC as unsupported
 # without claiming to have identified what the bytes are (S21).
 UNSUPPORTED_FORMAT_MESSAGE = (
-    'Unsupported image format: HEIC is not supported; use JPEG, PNG or WebP.'
+    'Formato de imagen no soportado: no se admite HEIC; usá JPEG, PNG o WebP.'
 )
-DECOMPRESSION_BOMB_MESSAGE = 'Photo dimensions are too large to process.'
-PHOTO_REQUIRED_MESSAGE = 'This field is required.'
+DECOMPRESSION_BOMB_MESSAGE = 'La foto tiene dimensiones demasiado grandes para procesarla.'
+PHOTO_REQUIRED_MESSAGE = 'Este campo es requerido.'
 
 
 class PhotoError(Exception):

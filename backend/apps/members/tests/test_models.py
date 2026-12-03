@@ -198,7 +198,7 @@ class MemberValidationTests(TestCase):
             cc.full_clean()
         self.assertEqual(
             raised.exception.message_dict['document_number'],
-            ['CC document numbers must be 5 to 10 digits.'],
+            ['El número de documento CC debe tener entre 5 y 10 dígitos.'],
         )
         ce = create_member(
             document_type=Member.DocumentType.CE,
@@ -209,7 +209,7 @@ class MemberValidationTests(TestCase):
         with self.assertRaises(ValidationError) as raised:
             ce.full_clean()
         self.assertIn(
-            'CE document numbers must be at most 20 alphanumeric characters.',
+            'El número de documento CE debe tener como máximo 20 caracteres alfanuméricos.',
             raised.exception.message_dict['document_number'],
         )
 
@@ -219,7 +219,7 @@ class MemberValidationTests(TestCase):
             member.full_clean()
         self.assertEqual(
             raised.exception.message_dict['phone'],
-            ['Phone must have 10 digits and start with 3.'],
+            ['El teléfono debe tener 10 dígitos y empezar por 3.'],
         )
 
     def test_clean_enforces_complete_emergency_contact(self):
@@ -229,7 +229,9 @@ class MemberValidationTests(TestCase):
             member.full_clean()
         self.assertEqual(
             raised.exception.message_dict[NON_FIELD_ERRORS],
-            ['Emergency contact requires first name, last name, phone and relationship.'],
+            [
+                'El contacto de emergencia requiere nombre, apellido, teléfono y parentesco.'
+            ],
         )
 
     def test_clean_normalizes_before_validating(self):
@@ -263,5 +265,5 @@ class MemberAdminDeactivationProbe(SimpleTestCase):
         self.assertIn('deactivate_members', MemberAdmin.actions)
         self.assertEqual(
             MemberAdmin.deactivate_members.short_description,
-            'Deactivate selected members',
+            'Dar de baja a los socios seleccionados',
         )

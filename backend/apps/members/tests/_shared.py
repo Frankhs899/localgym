@@ -15,25 +15,29 @@ from apps.members.models import Member
 
 MEMBERS_URL = '/api/members/'
 DOCUMENT_FORBIDDEN_BODY = {
-    'document_number': ['Only an admin may change the document number.'],
+    'document_number': ['Solo un administrador puede cambiar el número de documento.'],
 }
 DOCUMENT_TYPE_FORBIDDEN_BODY = {
-    'document_type': ['Only an admin may change the document type.'],
+    'document_type': ['Solo un administrador puede cambiar el tipo de documento.'],
 }
 CREATE_IS_ACTIVE_BODY = {
-    'is_active': ['is_active cannot be set when creating a member.'],
+    'is_active': ['No se puede establecer el estado al crear un socio.'],
 }
 DOCUMENT_DUPLICATE_BODY = {
-    'document_number': ['A member with this document type and number already exists.'],
+    'document_number': ['Ya existe un socio con este tipo y número de documento.'],
 }
-CC_FORMAT_BODY = {'document_number': ['CC document numbers must be 5 to 10 digits.']}
+CC_FORMAT_BODY = {
+    'document_number': ['El número de documento CC debe tener entre 5 y 10 dígitos.'],
+}
 CE_FORMAT_BODY = {
-    'document_number': ['CE document numbers must be at most 20 alphanumeric characters.'],
+    'document_number': [
+        'El número de documento CE debe tener como máximo 20 caracteres alfanuméricos.'
+    ],
 }
-PHONE_FORMAT_BODY = {'phone': ['Phone must have 10 digits and start with 3.']}
-EMAIL_DUPLICATE_BODY = {'email': ['A member with this email already exists.']}
-AGE_BODY = {'birth_date': ['Member must be at least 18 years old.']}
-PHONE_WARNING = 'Another member already uses this phone number.'
+PHONE_FORMAT_BODY = {'phone': ['El teléfono debe tener 10 dígitos y empezar por 3.']}
+EMAIL_DUPLICATE_BODY = {'email': ['Ya existe un socio con este correo electrónico.']}
+AGE_BODY = {'birth_date': ['El socio debe tener al menos 18 años.']}
+PHONE_WARNING = 'Otro socio ya usa este número de teléfono.'
 NOT_FOUND_BODY = {'detail': 'No encontrado.'}
 
 

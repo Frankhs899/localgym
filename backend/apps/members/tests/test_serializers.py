@@ -104,7 +104,7 @@ class CreateValidationTests(MemberApiTestCase):
         self.login(self.admin)
         no_phone = self.client.post(MEMBERS_URL, missing, content_type='application/json')
         self.assertEqual(no_phone.status_code, 400)
-        self.assertEqual(no_phone.json(), {'phone': ['This field is required.']})
+        self.assertEqual(no_phone.json(), {'phone': ['Este campo es requerido.']})
         for raw in ('1234567890', '300123456', '30012345678'):
             with self.subTest(raw=raw):
                 response = self.post_member(self.admin, phone=raw, document_number='99888')
@@ -152,7 +152,7 @@ class CreateValidationTests(MemberApiTestCase):
         self.login(self.admin)
         no_date = self.client.post(MEMBERS_URL, missing, content_type='application/json')
         self.assertEqual(no_date.status_code, 400)
-        self.assertEqual(no_date.json(), {'birth_date': ['This field is required.']})
+        self.assertEqual(no_date.json(), {'birth_date': ['Este campo es requerido.']})
         with patch('apps.members.models.timezone.localdate', return_value=date(2026, 11, 29)):
             accepted = self.post_member(
                 self.admin, document_number='99888', birth_date='2008-11-29'
@@ -194,7 +194,7 @@ class CreateValidationTests(MemberApiTestCase):
         self.assertEqual(missing.status_code, 400)
         self.assertEqual(
             missing.json(),
-            {key: ['This field is required.'] for key in (
+            {key: ['Este campo es requerido.'] for key in (
                 'emergency_contact_first_name',
                 'emergency_contact_last_name',
                 'emergency_contact_phone',
@@ -207,7 +207,7 @@ class CreateValidationTests(MemberApiTestCase):
             blank.json(),
             {
                 'emergency_contact_relationship': [
-                    'This field may not be blank.'
+                    'Este campo no puede estar en blanco.'
                 ]
             },
         )

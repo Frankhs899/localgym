@@ -28,9 +28,11 @@ PHONE_PREFIX_RE = re.compile(r'^(?:\+57|0057)')
 CC_PATTERN = re.compile(r'[0-9]{5,10}')
 CE_PATTERN = re.compile(r'[A-Z0-9]{1,20}')
 PHONE_PATTERN = re.compile(r'3[0-9]{9}')
-CC_FORMAT_MESSAGE = 'CC document numbers must be 5 to 10 digits.'
-CE_FORMAT_MESSAGE = 'CE document numbers must be at most 20 alphanumeric characters.'
-PHONE_FORMAT_MESSAGE = 'Phone must have 10 digits and start with 3.'
+CC_FORMAT_MESSAGE = 'El número de documento CC debe tener entre 5 y 10 dígitos.'
+CE_FORMAT_MESSAGE = (
+    'El número de documento CE debe tener como máximo 20 caracteres alfanuméricos.'
+)
+PHONE_FORMAT_MESSAGE = 'El teléfono debe tener 10 dígitos y empezar por 3.'
 EMERGENCY_CONTACT_FIELDS = (
     'emergency_contact_first_name',
     'emergency_contact_last_name',
@@ -38,7 +40,7 @@ EMERGENCY_CONTACT_FIELDS = (
     'emergency_contact_relationship',
 )
 EMERGENCY_CONTACT_MESSAGE = (
-    'Emergency contact requires first name, last name, phone and relationship.'
+    'El contacto de emergencia requiere nombre, apellido, teléfono y parentesco.'
 )
 
 
