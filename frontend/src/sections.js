@@ -7,7 +7,7 @@ export const ALL_ROLES = ['admin', 'recepcion', 'profesor']
 // S24: writing members is an admin/recepción action; profesor reads the
 // listing and gets the same "Sin permiso" screen as any other forbidden
 // route. One matrix for the menu, the listing button and the alta route.
-export const SOCIOS_WRITE_ROLES = ['admin', 'recepcion']
+export const MEMBER_WRITE_ROLES = ['admin', 'recepcion']
 
 export const SECTIONS = [
   {

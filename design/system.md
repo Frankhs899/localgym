@@ -35,7 +35,7 @@ que lo pinta (shell, login y perfil), nunca globalmente: sobre una tarjeta clara
   que un board sin uno de los dos lanza `Cannot read properties of null`. Consecuencia
   aplicada por el modal de baja (#44): un velo de overlay **no** reutiliza la clase
   `.scrim` —según orden del documento robaría el cierre del shell o perdería contra
-  él—; se pinta con el token `--scrim` y una clase propia, `.baja-scrim`.
+  él—; se pinta con el token `--scrim` y una clase propia, `.deactivate-scrim`.
 
 ## Superficies y elevación
 
@@ -271,7 +271,7 @@ Reglas heredadas del artboard; cualquier implementación nueva las respeta.
 - **Modal de baja** — ratificado en `07-socio-detalle.html` (#44). Baja es un cambio de
   estado (`inactivo`), no una eliminación (R5 de issue #5): no existe `DELETE`, entonces
   la copia dice **«dar de baja»** y nunca «eliminar» ni «delete». El velo de fondo es el
-  token `--scrim` con una clase **propia**, `.baja-scrim`: la clase `.scrim` es del nav
+  token `--scrim` con una clase **propia**, `.deactivate-scrim`: la clase `.scrim` es del nav
   del shell (ver arriba) y una overlay que la reutilizase robaría o perdería su cierre
   según orden del documento. Mientras el modal está abierto, el contenido de fondo va a
   `inert` —la misma regla que la sección "Drawer del nav fuera de pantalla pero vivo"

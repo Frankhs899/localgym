@@ -6,7 +6,7 @@ import { useAuth } from '../auth-context.js'
 import PageShell from '../components/PageShell.jsx'
 import StateBadge from '../components/StateBadge.jsx'
 import { Field, FieldError } from '../components/Field.jsx'
-import { SOCIOS_WRITE_ROLES } from '../sections.js'
+import { MEMBER_WRITE_ROLES } from '../sections.js'
 
 // T11 · detalle y baja (S1, S4, S12, S14, S15, S21, S23-S25, S27). The ficha
 // reads the selected member from /api/members/<pk>/; writes are explicit: a
@@ -122,9 +122,9 @@ function DataRow({ label, children }) {
 
 // The dialog is portalled to <body>: the background (#root) is made inert while
 // the modal is open, and the modal must stay outside the node it disables.
-function BajaModal({ name, cancelRef, busy, error, onCancel, onConfirm }) {
+function DeactivateModal({ name, cancelRef, busy, error, onCancel, onConfirm }) {
   return createPortal(
-    <div className="baja-scrim">
+    <div className="deactivate-scrim">
       <div
         role="dialog"
         aria-modal="true"
@@ -167,7 +167,7 @@ function BajaModal({ name, cancelRef, busy, error, onCancel, onConfirm }) {
 export default function MemberDetail() {
   const { pk } = useParams()
   const { user } = useAuth()
-  const canWrite = SOCIOS_WRITE_ROLES.includes(user.role)
+  const canWrite = MEMBER_WRITE_ROLES.includes(user.role)
   // S14/S23: recepción writes the rest of the ficha, but only admin owns the
   // document identity; the two affordances are deliberately not the same one.
   const canEditDocument = user.role === 'admin'
@@ -185,9 +185,9 @@ export default function MemberDetail() {
   const [photoVersion, setPhotoVersion] = useState(0)
   const [photoError, setPhotoError] = useState('')
   const [uploading, setUploading] = useState(false)
-  const [bajaOpen, setBajaOpen] = useState(false)
-  const [bajaBusy, setBajaBusy] = useState(false)
-  const [bajaError, setBajaError] = useState('')
+  const [deactivateOpen, setDeactivateOpen] = useState(false)
+  const [deactivateBusy, setDeactivateBusy] = useState(false)
+  const [deactivateError, setDeactivateError] = useState('')
   const triggerRef = useRef(null)
   const cancelRef = useRef(null)
 
@@ -222,21 +222,21 @@ export default function MemberDetail() {
 
   // Closing always restores the background first: focusing an element inside
   // an inert root is a no-op, so the order here is part of the contract.
-  const closeBaja = useCallback((focusTrigger = true) => {
+  const closeDeactivate = useCallback((focusTrigger = true) => {
     const root = document.getElementById('root')
     if (root) {
       root.inert = false
     }
-    setBajaOpen(false)
-    setBajaBusy(false)
-    setBajaError('')
+    setDeactivateOpen(false)
+    setDeactivateBusy(false)
+    setDeactivateError('')
     if (focusTrigger && triggerRef.current) {
       triggerRef.current.focus()
     }
   }, [])
 
   useEffect(() => {
-    if (!bajaOpen) {
+    if (!deactivateOpen) {
       return undefined
     }
     const root = document.getElementById('root')
@@ -249,7 +249,7 @@ export default function MemberDetail() {
     function handleKeyDown(event) {
       if (event.key === 'Escape') {
         event.preventDefault()
-        closeBaja()
+        closeDeactivate()
       }
     }
     document.addEventListener('keydown', handleKeyDown)
@@ -259,7 +259,7 @@ export default function MemberDetail() {
         root.inert = false
       }
     }
-  }, [bajaOpen, closeBaja])
+  }, [deactivateOpen, closeDeactivate])
 
   function clearError(key) {
     setFieldErrors((errors) => {
@@ -373,12 +373,12 @@ export default function MemberDetail() {
     }
   }
 
-  async function confirmBaja() {
-    if (!member || bajaBusy) {
+  async function confirmDeactivate() {
+    if (!member || deactivateBusy) {
       return
     }
-    setBajaBusy(true)
-    setBajaError('')
+    setDeactivateBusy(true)
+    setDeactivateError('')
     try {
       const { data } = await api(`/api/members/${member.id}/`, {
         method: 'PATCH',
@@ -389,10 +389,10 @@ export default function MemberDetail() {
       setForm(toForm(updated))
       setEditing(false)
       setStatus('Socio dado de baja. Pasa a inactivo; sus datos y su foto se conservan.')
-      closeBaja()
+      closeDeactivate()
     } catch (error) {
-      setBajaError(genericMessage(error.data, error.message))
-      setBajaBusy(false)
+      setDeactivateError(genericMessage(error.data, error.message))
+      setDeactivateBusy(false)
     }
   }
 
@@ -562,8 +562,8 @@ export default function MemberDetail() {
                   type="button"
                   disabled={!member.is_active}
                   onClick={() => {
-                    setBajaError('')
-                    setBajaOpen(true)
+                    setDeactivateError('')
+                    setDeactivateOpen(true)
                   }}
                   aria-haspopup="dialog"
                   className={dangerButton}
@@ -801,14 +801,14 @@ export default function MemberDetail() {
         )}
       </section>
 
-      {bajaOpen && (
-        <BajaModal
+      {deactivateOpen && (
+        <DeactivateModal
           name={fullName(member)}
           cancelRef={cancelRef}
-          busy={bajaBusy}
-          error={bajaError}
-          onCancel={() => closeBaja()}
-          onConfirm={confirmBaja}
+          busy={deactivateBusy}
+          error={deactivateError}
+          onCancel={() => closeDeactivate()}
+          onConfirm={confirmDeactivate}
         />
       )}
     </PageShell>

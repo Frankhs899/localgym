@@ -10,7 +10,7 @@ import Forbidden from './pages/Forbidden.jsx'
 import Members from './pages/Members.jsx'
 import MemberNew from './pages/MemberNew.jsx'
 import MemberDetail from './pages/MemberDetail.jsx'
-import { ALL_ROLES, SECTIONS, SOCIOS_WRITE_ROLES } from './sections.js'
+import { ALL_ROLES, SECTIONS, MEMBER_WRITE_ROLES } from './sections.js'
 
 // Cold-boot placeholder, painted on the system's canvas: it is the first thing the
 // screen shows and it used to flash a light `slate-100` surface on a dark app (the
@@ -73,7 +73,7 @@ export default function App() {
             <Route
               path="/socios/nuevo"
               element={
-                <RequireRoles roles={SOCIOS_WRITE_ROLES}>
+                <RequireRoles roles={MEMBER_WRITE_ROLES}>
                   <MemberNew />
                 </RequireRoles>
               }

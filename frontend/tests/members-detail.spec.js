@@ -420,7 +420,7 @@ test('S4/S15 · the baja modal owns its scrim, inerts the background and closes 
   await expect(dialog.getByText('puede volverse a activar', { exact: false })).toHaveCount(0)
   await expect(page.getByText('eliminar', { exact: false })).toHaveCount(0)
 
-  const veil = page.locator('.baja-scrim')
+  const veil = page.locator('.deactivate-scrim')
   await expect(veil).toHaveCount(1)
   expect(await veil.evaluate((element) => getComputedStyle(element).backgroundColor)).toBe(
     'rgba(4, 6, 9, 0.55)',

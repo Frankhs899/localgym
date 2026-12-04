@@ -167,7 +167,7 @@
    only surface is the ratified --scrim token, and the dialog itself is
    portalled to <body> so it stays outside the inert background.
 --------------------------------------------------------------------------- */
-.baja-scrim {
+.deactivate-scrim {
   position: fixed;
   inset: 0;
   z-index: 60;
@@ -176,6 +176,6 @@
   background: var(--color-scrim);
 }
 
-.baja-scrim[hidden] {
+.deactivate-scrim[hidden] {
   display: none;
 }

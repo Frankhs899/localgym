@@ -5,7 +5,7 @@ import { useAuth } from '../auth-context.js'
 import PageShell from '../components/PageShell.jsx'
 import StateBadge from '../components/StateBadge.jsx'
 import { Field } from '../components/Field.jsx'
-import { SOCIOS_WRITE_ROLES } from '../sections.js'
+import { MEMBER_WRITE_ROLES } from '../sections.js'
 
 // T11 · listing only (S1, S20, S24, S27). Search, accent/case folding, ordering
 // and the 15-row page size belong to the backend: this screen sends `q` and
@@ -69,7 +69,7 @@ function StateBox({ title, children }) {
 
 export default function Members() {
   const { user } = useAuth()
-  const readOnly = !SOCIOS_WRITE_ROLES.includes(user.role)
+  const readOnly = !MEMBER_WRITE_ROLES.includes(user.role)
   const navigate = useNavigate()
   const { state: locationState } = useLocation()
   const created = locationState?.created
