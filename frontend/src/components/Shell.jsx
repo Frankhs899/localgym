@@ -6,7 +6,7 @@ import { ALL_ROLES, SECTIONS } from '../sections.js'
 const MENU_ITEMS = [
   { path: '/', label: 'Inicio', roles: ALL_ROLES, end: true },
   ...SECTIONS,
-  { path: '/perfil', label: 'Mi perfil', roles: ALL_ROLES },
+  { path: '/profile', label: 'Mi perfil', roles: ALL_ROLES },
 ]
 
 // design/system.md § Componentes — nav item: `rounded-control`, control padding,

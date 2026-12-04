@@ -11,12 +11,12 @@ export const MEMBER_WRITE_ROLES = ['admin', 'recepcion']
 
 export const SECTIONS = [
   {
-    path: '/socios',
+    path: '/members',
     label: 'Socios',
     roles: ['admin', 'recepcion', 'profesor'],
   },
-  { path: '/membresias', label: 'Membresías', roles: ['admin', 'recepcion'] },
-  { path: '/pagos', label: 'Pagos', roles: ['admin', 'recepcion'] },
+  { path: '/memberships', label: 'Membresías', roles: ['admin', 'recepcion'] },
+  { path: '/payments', label: 'Pagos', roles: ['admin', 'recepcion'] },
   { path: '/dashboard', label: 'Dashboard', roles: ['admin', 'recepcion'] },
-  { path: '/respaldos', label: 'Respaldos', roles: ['admin'] },
+  { path: '/backups', label: 'Respaldos', roles: ['admin'] },
 ]

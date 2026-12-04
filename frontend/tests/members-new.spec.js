@@ -124,7 +124,7 @@ async function fillForm(page, values = VALID) {
 }
 
 function openForm(page) {
-  return page.goto('/socios/nuevo')
+  return page.goto('/members/new')
 }
 
 test('S8-S19 · a create sends the typed values untouched and shows the outcome on the listing', async ({
@@ -145,7 +145,7 @@ test('S8-S19 · a create sends the typed values untouched and shows the outcome 
   await fillForm(page)
   await page.getByRole('button', { name: 'Guardar socio' }).click()
 
-  await expect(page).toHaveURL(/\/socios$/)
+  await expect(page).toHaveURL(/\/members$/)
   const status = page.getByRole('status')
   await expect(status).toContainText('Socio creado')
   await expect(status).toContainText('Juana Pinzón Ardila')
@@ -195,7 +195,7 @@ test('S8/S16/S19 · backend field errors land beside their own field and typed v
   for (const [key, selector] of Object.entries(INPUTS)) {
     await expect(page.locator(selector)).toHaveValue(VALID[key])
   }
-  await expect(page).toHaveURL(/\/socios\/nuevo$/)
+  await expect(page).toHaveURL(/\/members\/new$/)
   await expect(page.getByRole('status')).toHaveCount(0)
   expect(posted).toHaveLength(1)
 })
@@ -228,7 +228,7 @@ test('S16 · a duplicate-phone warning is a visible non-blocking notice, not a f
   await expect(page.getByRole('alert')).toHaveCount(0)
   expect(await page.locator('#members-phone').getAttribute('aria-invalid')).toBe(null)
   expect(await page.locator('#members-phone').getAttribute('aria-describedby')).toBe(null)
-  await expect(page).toHaveURL(/\/socios\/nuevo$/)
+  await expect(page).toHaveURL(/\/members\/new$/)
   expect(posted).toHaveLength(1)
 })
 
@@ -258,7 +258,7 @@ test('S21 · a photo is uploaded after the create and a failed upload does not u
   })
   await page.getByRole('button', { name: 'Guardar socio' }).click()
 
-  await expect(page).toHaveURL(/\/socios$/)
+  await expect(page).toHaveURL(/\/members$/)
   await expect(page.getByRole('status')).toContainText('Socio creado')
   expect(calls).toEqual(['create', 'photo'])
 })

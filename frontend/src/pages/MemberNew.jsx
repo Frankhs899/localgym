@@ -178,7 +178,7 @@ export default function MemberNew() {
         // failure: stay here with the success and the notice side by side.
         setCreated({ member: data, warnings: data?.warnings, photoError })
       } else {
-        navigate('/socios', {
+        navigate('/members', {
           state: {
             created: {
               name: `${data.first_name} ${data.last_name}`,
@@ -230,7 +230,7 @@ export default function MemberNew() {
             {created.member.first_name} {created.member.last_name}
             {created.photoError && ` · ${created.photoError}`}
           </span>
-          <Link to="/socios" className={`${ghostButton} ml-auto`}>
+          <Link to="/members" className={`${ghostButton} ml-auto`}>
             Ver el listado
           </Link>
         </div>
@@ -562,7 +562,7 @@ export default function MemberNew() {
             {busy ? 'Guardando…' : created ? 'Socio guardado' : 'Guardar socio'}
           </button>
           <Link
-            to="/socios"
+            to="/members"
             className="inline-flex min-h-[36px] items-center rounded-control border border-line-strong px-stack py-tight text-meta font-semibold text-text transition-colors hover:bg-panel-2"
           >
             Cancelar

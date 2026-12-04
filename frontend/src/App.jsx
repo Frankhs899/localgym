@@ -71,7 +71,7 @@ export default function App() {
             {/* S24: the form is a write route; profesor never sees it, even by
                 typing the URL. */}
             <Route
-              path="/socios/nuevo"
+              path="/members/new"
               element={
                 <RequireRoles roles={MEMBER_WRITE_ROLES}>
                   <MemberNew />
@@ -81,7 +81,7 @@ export default function App() {
             {/* The ficha is a read route for all three roles; its write
                 affordances are decided inside the screen. */}
             <Route
-              path="/socios/:pk"
+              path="/members/:id"
               element={
                 <RequireRoles roles={ALL_ROLES}>
                   <MemberDetail />
@@ -94,7 +94,7 @@ export default function App() {
                 path={section.path}
                 element={
                   <RequireRoles roles={section.roles}>
-                    {section.path === '/socios' ? (
+                    {section.path === '/members' ? (
                       <Members />
                     ) : (
                       <Section section={section} />
@@ -103,7 +103,7 @@ export default function App() {
                 }
               />
             ))}
-            <Route path="/perfil" element={<Profile />} />
+            <Route path="/profile" element={<Profile />} />
           </Route>
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>

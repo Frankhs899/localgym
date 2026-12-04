@@ -149,7 +149,7 @@ async function stubPhoto(page, { getStatus = 200, postStatus = 200, postBody } =
 }
 
 function openDetail(page) {
-  return page.goto('/socios/42')
+  return page.goto('/members/42')
 }
 
 function dataRow(page, label) {
@@ -182,13 +182,13 @@ test('S1/S27 · a listing row opens the selected ficha with the state as its own
   await stubDetail(page, member(42))
   await stubPhoto(page, { getStatus: 404 })
 
-  await page.goto('/socios')
+  await page.goto('/members')
   await page.getByRole('searchbox', { name: 'Buscar socios' }).fill('ju')
   const row = page.locator('tbody tr').filter({ hasText: 'Juana Pinzón Ardila' })
   await expect(row).toHaveCount(1)
   await row.click()
 
-  await expect(page).toHaveURL(/\/socios\/42$/)
+  await expect(page).toHaveURL(/\/members\/42$/)
   await expect(page.getByRole('heading', { name: 'Juana Pinzón Ardila' })).toBeVisible()
   await expect(page.getByText('Socio #42', { exact: false })).toBeVisible()
   await expect(dataRow(page, 'Documento')).toContainText('CC')
@@ -467,7 +467,7 @@ test('S4/S12/S25 · only the explicit confirmation deactivates and the ficha sta
 
   await expect(page.getByRole('dialog')).toHaveCount(0)
   expect(await page.evaluate(() => document.getElementById('root').inert)).toBe(false)
-  await expect(page).toHaveURL(/\/socios\/42$/)
+  await expect(page).toHaveURL(/\/members\/42$/)
   await expect(page.getByRole('heading', { name: 'Juana Pinzón Ardila' })).toBeVisible()
   await expect(dataRow(page, 'Documento')).toContainText('1028337465')
   const state = dataRow(page, 'Estado').locator('dd span')

@@ -165,7 +165,7 @@ function DeactivateModal({ name, cancelRef, busy, error, onCancel, onConfirm }) 
 }
 
 export default function MemberDetail() {
-  const { pk } = useParams()
+  const { id } = useParams()
   const { user } = useAuth()
   const canWrite = MEMBER_WRITE_ROLES.includes(user.role)
   // S14/S23: recepción writes the rest of the ficha, but only admin owns the
@@ -174,7 +174,7 @@ export default function MemberDetail() {
   const [member, setMember] = useState(null)
   const [form, setForm] = useState(null)
   const [loadedPk, setLoadedPk] = useState(null)
-  const loading = loadedPk !== pk
+  const loading = loadedPk !== id
   const [loadError, setLoadError] = useState('')
   const [editing, setEditing] = useState(false)
   const [fieldErrors, setFieldErrors] = useState(null)
@@ -200,25 +200,25 @@ export default function MemberDetail() {
 
   useEffect(() => {
     let active = true
-    api(`/api/members/${pk}/`)
+    api(`/api/members/${id}/`)
       .then(({ data }) => {
         if (active) {
           setMember(data)
           setForm(toForm(data))
           setLoadError('')
-          setLoadedPk(pk)
+          setLoadedPk(id)
         }
       })
       .catch((error) => {
         if (active) {
           setLoadError(genericMessage(error.data, error.message))
-          setLoadedPk(pk)
+          setLoadedPk(id)
         }
       })
     return () => {
       active = false
     }
-  }, [pk])
+  }, [id])
 
   // Closing always restores the background first: focusing an element inside
   // an inert root is a no-op, so the order here is part of the contract.
