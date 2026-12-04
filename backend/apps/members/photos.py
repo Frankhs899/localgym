@@ -3,7 +3,7 @@
 The client's filename and declared content type are never used: Pillow detects
 the real format, applies EXIF orientation, strips metadata, rescales to an
 800px long side and re-encodes as quality-80 JPEG. Only the resulting bytes
-reach storage; the previous file is deleted after the new one is stored.
+reach storage; the previous file is left unreferenced for the startup sweep (S3).
 """
 
 import warnings
@@ -113,8 +113,7 @@ def process_photo(raw):
 
 
 def replace_member_photo(member, encoded, actor):
-    """Store the new JPEG first, commit the row, then delete the old file."""
-    previous = member.photo.name
+    """Store the new JPEG first and commit the row; the sweep owns old files (S3)."""
     stored_name = default_storage.save(
         member_photo_path(member, 'processed.jpg'), ContentFile(encoded)
     )
@@ -125,14 +124,8 @@ def replace_member_photo(member, encoded, actor):
             member.save(update_fields=['photo', 'updated_by', 'updated_at'])
     except Exception:
         # A failed database write must not leave an unreferenced file behind.
+        # This deletes the file stored by this request, not the previous one.
         default_storage.delete(stored_name)
         raise
-    if previous and previous != stored_name:
-        try:
-            default_storage.delete(previous)
-        except Exception:
-            # The new file and the row are already committed: the upload
-            # succeeded. A leaked old file is preferable to telling the
-            # client the request failed (S21).
-            pass
+    # The previous file stays on disk unreferenced: only the sweep deletes it.
     return stored_name

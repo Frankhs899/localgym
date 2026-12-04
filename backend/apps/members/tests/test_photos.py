@@ -10,8 +10,10 @@ so no test can write into LOCALGYM_DATA_DIR or the repository.
 """
 
 import io
+import os
 import struct
 import tempfile
+import time
 import uuid
 import zlib
 from datetime import date
@@ -19,6 +21,7 @@ from pathlib import Path
 
 from django.conf import settings
 from django.core.files.uploadedfile import SimpleUploadedFile
+from django.core.management import call_command
 from django.test import override_settings
 from PIL import ExifTags, Image
 
@@ -526,22 +529,36 @@ class PhotoConcurrencyTests(PhotoApiTestCase):
 
 
 class PhotoReplacementTests(PhotoApiTestCase):
-    def test_s21_replacement_deletes_the_previous_file_and_keeps_exactly_one(self):
+    def test_s3_replacement_leaves_the_previous_file_for_the_sweep(self):
         first = self.upload(image_bytes(size=(400, 200)), name='first.png')
         self.assertEqual(first.status_code, 200)
         _, old_bytes, _ = stored_image(self.member)
         old_name = self.member.photo.name
+        old_path = Path(settings.MEDIA_ROOT) / old_name
+        # Outside the grace window: the sweep may collect it after the upload.
+        old_mtime = time.time() - 3600
+        os.utime(old_path, (old_mtime, old_mtime))
 
         second = self.upload(image_bytes(size=(600, 300)), name='second.png')
         self.assertEqual(second.status_code, 200)
         _, new_bytes, _ = stored_image(self.member)
+        new_path = Path(settings.MEDIA_ROOT) / self.member.photo.name
 
         self.assertNotEqual(old_name, self.member.photo.name)
         self.assertNotEqual(old_bytes, new_bytes)
-        self.assertFalse((Path(settings.MEDIA_ROOT) / old_name).exists())
-        self.assertEqual([path for path in self.media_files() if path.is_file()], [
-            Path(settings.MEDIA_ROOT) / self.member.photo.name
-        ])
+        self.assertTrue(old_path.is_file())
+        self.assertTrue(new_path.is_file())
+        self.assertCountEqual(
+            [path for path in self.media_files() if path.is_file()], [old_path, new_path]
+        )
+
+        output = io.StringIO()
+        call_command('members_sweep_photos', stdout=output)
+
+        self.assertFalse(old_path.exists())
+        self.assertTrue(new_path.exists())
+        self.assertIn(f'Eliminado: {old_name}', output.getvalue())
+        self.assertEqual([path for path in self.media_files() if path.is_file()], [new_path])
 
     def test_s21_failed_replacement_keeps_the_previous_photo(self):
         first = self.upload(image_bytes(size=(400, 200)), name='first.png')
@@ -576,7 +593,7 @@ class PhotoReplacementTests(PhotoApiTestCase):
 
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response.json()['photo'], PHOTO_URL.format(self.member.pk))
-        delete.assert_called_once_with(previous_name)
+        delete.assert_not_called()
         _, after, _ = stored_image(self.member)
         self.assertNotEqual(after, before)
         self.assertCountEqual(
@@ -604,7 +621,7 @@ class PhotoReplacementTests(PhotoApiTestCase):
         ) as delete:
             stored_name = replace_member_photo(self.member, encoded, self.reception)
 
-        self.assertEqual(delete.call_args.args, (previous_name,))
+        delete.assert_not_called()
         self.assertEqual(stored_name, self.member.photo.name)
         self.member.refresh_from_db()
         self.assertEqual(self.member.photo.name, stored_name)
