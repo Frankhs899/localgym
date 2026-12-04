@@ -4,7 +4,7 @@ The members API answers with English validation text that the Spanish UI paints 
 
 ## Specs
 
-- **S1** — The owner's request, verbatim: "explicame el plan al detalle de los mensajes de validación en español". Every validation message the members API can return must reach the UI in Spanish, because `field.jsx:148,175` and the pages paint the backend string verbatim and never map it.
+- **S1** — The owner's request, verbatim: "explicame el plan al detalle de los mensajes de validación en español". Every validation message the members API can return must reach the UI in Spanish, because `Field.jsx:148,175` and the pages paint the backend string verbatim and never map it.
 - **S2** — No i18n machinery is added. `LocaleMiddleware`, `LOCALE_PATHS`, `.po`/`.mo` files and a `compilemessages` CI step are explicitly out of scope; the mechanism is DRF's own catalog plus Spanish literals in the repo.
 - **S3** — The English literals that override DRF's translatable defaults are gone: the `extra_kwargs` `error_messages` block for the nine fields and the `error_messages` on `document_number`. The explicit `document_number = serializers.CharField(...)` declaration **stays**, because the per-type length rules need their own message instead of DRF's generic `max_length`. After this, `required`, `blank`, `null` and `invalid` come from DRF's catalog, which today renders `Este campo es requerido.` and `Este campo no puede estar en blanco.`
 - **S4** — The business messages are written in Spanish, exactly these strings:
@@ -34,7 +34,7 @@ The members API answers with English validation text that the Spanish UI paints 
 ## Tasks
 
 - **T1** — Backend: remove the DRF overrides (S3), write the business messages in Spanish (S4, S5), update the backend test pins and add the table-driven guard test (S8). Surfaces: `backend/apps/members/serializers.py`, `backend/apps/members/models.py`, `backend/apps/members/photos.py`, `backend/apps/members/admin.py`, `backend/apps/members/tests/`, `odd/tasks/socios.md`. Route: writer.
-- **T2** — Frontend: the two copy findings (S6, S7) and the Spanish stubs/assertions in the two probes that fake API payloads (S8). Surfaces: `frontend/src/pages/SocioDetalle.jsx`, `frontend/src/pages/Socios.jsx`, `frontend/src/components/PageShell.jsx`, `frontend/tests/socios-alta.spec.js`, `frontend/tests/socios-detalle.spec.js`, `frontend/tests/socios.spec.js`. Route: writer.
+- **T2** — Frontend: the two copy findings (S6, S7) and the Spanish stubs/assertions in the two probes that fake API payloads (S8). Surfaces: `frontend/src/pages/MemberDetail.jsx`, `frontend/src/pages/Members.jsx`, `frontend/src/components/PageShell.jsx`, `frontend/tests/members-new.spec.js`, `frontend/tests/members-detail.spec.js`, `frontend/tests/members.spec.js`. Route: writer.
 - **T3** — Verification: parent spot check plus one independent verifier, because the change alters a documented contract (Risk item 3). Route: `gentle-ai-verify`.
 
 ## Log

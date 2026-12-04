@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { Link, useNavigate } from 'react-router'
 import { api } from '../api.js'
 import PageShell from '../components/PageShell.jsx'
-import { Field, FieldError } from '../components/field.jsx'
+import { Field, FieldError } from '../components/Field.jsx'
 
 // T11 · alta only (S8-S19, S21, S24). Every value is forwarded exactly as the
 // person typed it: document/phone normalization, age and uniqueness are the
@@ -40,17 +40,17 @@ const REQUIRED = [
 ]
 
 const IDS = {
-  first_name: 'socios-nombre',
-  last_name: 'socios-apellidos',
-  document_type: 'socios-tipodoc',
-  document_number: 'socios-numdoc',
-  birth_date: 'socios-fnac',
-  phone: 'socios-tel',
-  email: 'socios-correo',
-  emergency_contact_first_name: 'socios-em-nombres',
-  emergency_contact_last_name: 'socios-em-apellidos',
-  emergency_contact_phone: 'socios-em-tel',
-  emergency_contact_relationship: 'socios-em-parentesco',
+  first_name: 'members-first-name',
+  last_name: 'members-last-name',
+  document_type: 'members-document-type',
+  document_number: 'members-document-number',
+  birth_date: 'members-birth-date',
+  phone: 'members-phone',
+  email: 'members-email',
+  emergency_contact_first_name: 'members-emergency-contact-first-name',
+  emergency_contact_last_name: 'members-emergency-contact-last-name',
+  emergency_contact_phone: 'members-emergency-contact-phone',
+  emergency_contact_relationship: 'members-emergency-contact-relationship',
 }
 
 const NOT_A_FIELD = new Set(['detail', 'non_field_errors', 'warnings'])
@@ -90,7 +90,7 @@ function Advisory({ children }) {
   )
 }
 
-export default function SociosAlta() {
+export default function MemberNew() {
   const navigate = useNavigate()
   const [form, setForm] = useState(() => ({ ...EMPTY }))
   const [fieldErrors, setFieldErrors] = useState(null)
@@ -178,7 +178,7 @@ export default function SociosAlta() {
         // failure: stay here with the success and the notice side by side.
         setCreated({ member: data, warnings: data?.warnings, photoError })
       } else {
-        navigate('/socios', {
+        navigate('/members', {
           state: {
             created: {
               name: `${data.first_name} ${data.last_name}`,
@@ -230,7 +230,7 @@ export default function SociosAlta() {
             {created.member.first_name} {created.member.last_name}
             {created.photoError && ` · ${created.photoError}`}
           </span>
-          <Link to="/socios" className={`${ghostButton} ml-auto`}>
+          <Link to="/members" className={`${ghostButton} ml-auto`}>
             Ver el listado
           </Link>
         </div>
@@ -245,10 +245,10 @@ export default function SociosAlta() {
       <form onSubmit={submit} noValidate className="mt-group">
         {/* S21 — photo is optional and goes to its own endpoint after create. */}
         <section
-          aria-labelledby="socios-foto-t"
+          aria-labelledby="members-photo-title"
           className="mb-group rounded-panel border border-line-strong bg-panel p-stack md:p-group"
         >
-          <h2 id="socios-foto-t" className={blockTitle}>
+          <h2 id="members-photo-title" className={blockTitle}>
             Foto del socio
           </h2>
           <p className={blockSub}>Opcional · una por socio · se reemplaza cuando haga falta</p>
@@ -279,14 +279,14 @@ export default function SociosAlta() {
                 al guardar.
               </p>
               <input
-                id="socios-foto"
+                id="members-photo"
                 type="file"
                 accept="image/jpeg,image/png,image/webp"
                 disabled={Boolean(created)}
                 onChange={(event) => setPhoto(event.target.files?.[0] || null)}
                 className="sr-only"
               />
-              <label htmlFor="socios-foto" className={`${ghostButton} mt-tight cursor-pointer`}>
+              <label htmlFor="members-photo" className={`${ghostButton} mt-tight cursor-pointer`}>
                 Elegir foto
               </label>
               {photo && (
@@ -297,10 +297,10 @@ export default function SociosAlta() {
         </section>
 
         <section
-          aria-labelledby="socios-datos-t"
+          aria-labelledby="members-data-title"
           className="mb-group rounded-panel border border-line-strong bg-panel p-stack md:p-group"
         >
-          <h2 id="socios-datos-t" className={blockTitle}>
+          <h2 id="members-data-title" className={blockTitle}>
             Datos del socio
           </h2>
           <p className={blockSub}>
@@ -309,12 +309,12 @@ export default function SociosAlta() {
           </p>
           <div className="grid gap-stack md:grid-cols-2 md:gap-x-group">
             <div>
-              <span id="socios-tipodoc-l" className={groupLabel}>
+              <span id="members-document-type-label" className={groupLabel}>
                 Tipo de documento
               </span>
               <div
                 role="group"
-                aria-labelledby="socios-tipodoc-l"
+                aria-labelledby="members-document-type-label"
                 aria-invalid={errorProps('document_type').invalid || undefined}
                 aria-describedby={
                   errorProps('document_type').invalid
@@ -465,14 +465,14 @@ export default function SociosAlta() {
         {/* S19 — four required fields in one elevated group, not four loose
             controls. The select reuses Field's label/border/error contract. */}
         <section
-          aria-labelledby="socios-emerg-t"
+          aria-labelledby="members-emergency-title"
           className="rounded-panel border border-line-strong bg-panel p-stack md:p-group"
         >
-          <h2 id="socios-emerg-t" className={blockTitle}>
+          <h2 id="members-emergency-title" className={blockTitle}>
             Contacto de emergencia
           </h2>
           <fieldset
-            aria-labelledby="socios-emerg-t"
+            aria-labelledby="members-emergency-title"
             className="m-0 rounded-control bg-panel-2 p-stack md:p-group"
           >
             <legend className="px-tight text-label font-semibold tracking-[0.08em] text-muted uppercase">
@@ -562,7 +562,7 @@ export default function SociosAlta() {
             {busy ? 'Guardando…' : created ? 'Socio guardado' : 'Guardar socio'}
           </button>
           <Link
-            to="/socios"
+            to="/members"
             className="inline-flex min-h-[36px] items-center rounded-control border border-line-strong px-stack py-tight text-meta font-semibold text-text transition-colors hover:bg-panel-2"
           >
             Cancelar

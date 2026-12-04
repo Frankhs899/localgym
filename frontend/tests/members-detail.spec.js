@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test'
 
-// T11 · Socios detalle y baja (S1, S4, S12, S14, S15, S21, S23-S25, S27).
+// T11 · Members detalle y baja (S1, S4, S12, S14, S15, S21, S23-S25, S27).
 // The stubs speak the backend's real shapes: a serialized member at
 // /api/members/<pk>/, its photo bytes at /api/members/<pk>/photo/ (404 when
 // absent), field errors keyed by serializer field, and a PATCH with only
@@ -149,7 +149,7 @@ async function stubPhoto(page, { getStatus = 200, postStatus = 200, postBody } =
 }
 
 function openDetail(page) {
-  return page.goto('/socios/42')
+  return page.goto('/members/42')
 }
 
 function dataRow(page, label) {
@@ -182,13 +182,13 @@ test('S1/S27 · a listing row opens the selected ficha with the state as its own
   await stubDetail(page, member(42))
   await stubPhoto(page, { getStatus: 404 })
 
-  await page.goto('/socios')
+  await page.goto('/members')
   await page.getByRole('searchbox', { name: 'Buscar socios' }).fill('ju')
   const row = page.locator('tbody tr').filter({ hasText: 'Juana Pinzón Ardila' })
   await expect(row).toHaveCount(1)
   await row.click()
 
-  await expect(page).toHaveURL(/\/socios\/42$/)
+  await expect(page).toHaveURL(/\/members\/42$/)
   await expect(page.getByRole('heading', { name: 'Juana Pinzón Ardila' })).toBeVisible()
   await expect(page.getByText('Socio #42', { exact: false })).toBeVisible()
   await expect(dataRow(page, 'Documento')).toContainText('CC')
@@ -267,7 +267,7 @@ test('S21 · a present photo renders from the endpoint and a replacement is a mu
   await expect(image).toBeVisible()
   expect(await image.evaluate((element) => element.naturalWidth)).toBeGreaterThan(0)
 
-  await page.locator('#socios-detalle-foto').setInputFiles({
+  await page.locator('#member-detail-photo').setInputFiles({
     name: 'nuevo-retrato.png',
     mimeType: 'image/png',
     buffer: PNG,
@@ -297,7 +297,7 @@ test('S21 · a failed upload says what failed and leaves the ficha intact', asyn
   )
 
   await openDetail(page)
-  await page.locator('#socios-detalle-foto').setInputFiles({
+  await page.locator('#member-detail-photo').setInputFiles({
     name: 'mal.heic',
     mimeType: 'image/heic',
     buffer: Buffer.from('no es una imagen'),
@@ -328,7 +328,7 @@ test('S14/S23 · admin edits the document; recepción sees both document fields 
 
     await openDetail(page)
     await startEdit(page)
-    const number = page.locator('#socios-detalle-docnum')
+    const number = page.locator('#member-detail-document-number')
 
     if (role === 'admin') {
       await expect(number).toBeEditable()
@@ -344,7 +344,7 @@ test('S14/S23 · admin edits the document; recepción sees both document fields 
       ).toHaveCount(0)
       const colour = await number.evaluate((node) => getComputedStyle(node).color)
       expect(colour).toBe('rgb(198, 203, 212)')
-      await page.locator('#socios-detalle-tel').fill('3001112233')
+      await page.locator('#member-detail-phone').fill('3001112233')
     }
 
     await page.getByRole('button', { name: 'Guardar cambios' }).click()
@@ -379,18 +379,18 @@ test('S23 · a backend 403 is shown on the document fields, never as a generic f
 
   await openDetail(page)
   await startEdit(page)
-  await page.locator('#socios-detalle-tel').fill('3001112233')
+  await page.locator('#member-detail-phone').fill('3001112233')
   await page.getByRole('button', { name: 'Guardar cambios' }).click()
 
-  const numberError = page.locator('#socios-detalle-docnum-error')
-  const typeError = page.locator('#socios-detalle-tipodoc-error')
+  const numberError = page.locator('#member-detail-document-number-error')
+  const typeError = page.locator('#member-detail-document-type-error')
   await expect(numberError).toHaveText('Solo un administrador puede cambiar el número de documento.')
   await expect(typeError).toHaveText('Solo un administrador puede cambiar el tipo de documento.')
-  expect(await page.locator('#socios-detalle-docnum').getAttribute('aria-invalid')).toBe('true')
-  expect(await page.locator('#socios-detalle-tipodoc-ro').getAttribute('aria-invalid')).toBe('true')
+  expect(await page.locator('#member-detail-document-number').getAttribute('aria-invalid')).toBe('true')
+  expect(await page.locator('#member-detail-document-type').getAttribute('aria-invalid')).toBe('true')
   await expect(page.getByRole('alert')).toHaveCount(2)
   await expect(page.getByRole('button', { name: 'Guardar cambios' })).toBeVisible()
-  await expect(page.locator('#socios-detalle-tel')).toHaveValue('3001112233')
+  await expect(page.locator('#member-detail-phone')).toHaveValue('3001112233')
   expect(patches).toHaveLength(1)
 })
 
@@ -420,7 +420,7 @@ test('S4/S15 · the baja modal owns its scrim, inerts the background and closes 
   await expect(dialog.getByText('puede volverse a activar', { exact: false })).toHaveCount(0)
   await expect(page.getByText('eliminar', { exact: false })).toHaveCount(0)
 
-  const veil = page.locator('.baja-scrim')
+  const veil = page.locator('.deactivate-scrim')
   await expect(veil).toHaveCount(1)
   expect(await veil.evaluate((element) => getComputedStyle(element).backgroundColor)).toBe(
     'rgba(4, 6, 9, 0.55)',
@@ -467,7 +467,7 @@ test('S4/S12/S25 · only the explicit confirmation deactivates and the ficha sta
 
   await expect(page.getByRole('dialog')).toHaveCount(0)
   expect(await page.evaluate(() => document.getElementById('root').inert)).toBe(false)
-  await expect(page).toHaveURL(/\/socios\/42$/)
+  await expect(page).toHaveURL(/\/members\/42$/)
   await expect(page.getByRole('heading', { name: 'Juana Pinzón Ardila' })).toBeVisible()
   await expect(dataRow(page, 'Documento')).toContainText('1028337465')
   const state = dataRow(page, 'Estado').locator('dd span')
@@ -510,18 +510,18 @@ test('S8-S19 · a failed field save keeps the typed values and shows the error o
 
   await openDetail(page)
   await startEdit(page)
-  await page.locator('#socios-detalle-tel').fill('3001112233')
-  await page.locator('#socios-detalle-nombre').fill('Juana Corregida')
+  await page.locator('#member-detail-phone').fill('3001112233')
+  await page.locator('#member-detail-first-name').fill('Juana Corregida')
   await page.getByRole('button', { name: 'Guardar cambios' }).click()
 
-  const error = page.locator('#socios-detalle-tel-error')
+  const error = page.locator('#member-detail-phone-error')
   await expect(error).toHaveText('Número de teléfono inválido.')
-  expect(await page.locator('#socios-detalle-tel').getAttribute('aria-invalid')).toBe('true')
-  expect(await page.locator('#socios-detalle-tel').getAttribute('aria-describedby')).toBe(
-    'socios-detalle-tel-error',
+  expect(await page.locator('#member-detail-phone').getAttribute('aria-invalid')).toBe('true')
+  expect(await page.locator('#member-detail-phone').getAttribute('aria-describedby')).toBe(
+    'member-detail-phone-error',
   )
-  await expect(page.locator('#socios-detalle-tel')).toHaveValue('3001112233')
-  await expect(page.locator('#socios-detalle-nombre')).toHaveValue('Juana Corregida')
+  await expect(page.locator('#member-detail-phone')).toHaveValue('3001112233')
+  await expect(page.locator('#member-detail-first-name')).toHaveValue('Juana Corregida')
   await expect(page.getByRole('status')).toHaveCount(0)
   await expect(page.getByRole('button', { name: 'Guardar cambios' })).toBeVisible()
   expect(patches).toHaveLength(1)

@@ -324,20 +324,20 @@ const MODAL_INJECT = `<script>
   function txt(el){return el?el.textContent.replace(/\\s+/g,' ').trim():'';}
   try{
     var trigger=document.getElementById('baja-trigger');
-    var scrim=document.getElementById('baja-scrim');
+    var scrim=document.getElementById('deactivate-scrim');
     var shellEl=document.querySelector('.shell');
-    if(!trigger||!scrim||!shellEl){throw new Error('missing #baja-trigger, #baja-scrim or .shell');}
+    if(!trigger||!scrim||!shellEl){throw new Error('missing #baja-trigger, #deactivate-scrim or .shell');}
     var dv=scrim.querySelector('div.dialog');
-    if(!dv){throw new Error('missing .dialog inside #baja-scrim');}
+    if(!dv){throw new Error('missing .dialog inside #deactivate-scrim');}
     push('scrim.hasClass',scrim.classList.contains('scrim'));
-    push('live.count',document.querySelectorAll('.baja-scrim').length-document.querySelectorAll('.stage .baja-scrim').length);
+    push('live.count',document.querySelectorAll('.deactivate-scrim').length-document.querySelectorAll('.stage .deactivate-scrim').length);
     var navScrim=document.querySelector('.scrim');
     push('navScrim.exists',!!navScrim);
     push('navScrim.isModal',navScrim===scrim);
     push('trigger.button',trigger.tagName==='BUTTON');
     push('init.hidden',scrim.hidden);
     push('states.stages',document.querySelectorAll('.stage').length);
-    push('states.staticOpen',!!document.querySelector('.stage .baja-scrim:not([hidden])'));
+    push('states.staticOpen',!!document.querySelector('.stage .deactivate-scrim:not([hidden])'));
     push('states.isFocus',!!document.querySelector('.is-focus'));
     push('dlg.role',dv.getAttribute('role'));
     push('dlg.modal',dv.getAttribute('aria-modal'));

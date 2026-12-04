@@ -14,14 +14,17 @@ Guide for the `frontend/` component. Global rules and context: read
 - `src/api.js` — client for the session contract (fetch + CSRF) against the
   `backend/` API.
 - `src/auth.jsx` · `src/auth-context.js` — staff session in the SPA.
-- `src/components/` (`Shell`, `PageShell`, `StateBadge`, `field`) and
-  `src/pages/` (`Login`, `Socios`, `SociosAlta`, `SocioDetalle`, `Perfil`,
-  `Home`, `Section`, `SinPermiso`) · `src/sections.js`.
+- `src/components/` (`Shell`, `PageShell`, `StateBadge`, `Field`) and
+  `src/pages/` (`Login`, `Members`, `MemberNew`, `MemberDetail`, `Profile`,
+  `Home`, `Section`, `Forbidden`) · `src/sections.js`.
 - `tests/` — Playwright probes (`design-contract.spec.js` and member specs).
 - `vite.config.js` · `playwright.config.js` · `eslint.config.js`.
 
 ## Local conventions
 
+- Code-facing names are English: module files, components, identifiers, DOM
+  ids and route paths are all part of that surface; user-visible copy stays
+  Spanish.
 - Visible validation copy is written by the backend: the SPA renders it as-is,
   without rewriting or translating it (there are no message maps); new UI copy
   goes in Spanish because the product is Spanish.

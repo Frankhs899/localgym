@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test'
 
-// T11 · Socios listing (S1, S20, S24, S27). The API is stubbed exactly as the
+// T11 · Members listing (S1, S20, S24, S27). The API is stubbed exactly as the
 // backend answers it: DRF's count/next/previous/results envelope at
 // /api/members/?q=…, with /api/me/ deciding the role before the screen boots.
 // Every assertion reads what a person sees (copy, rows, badges, buttons) or the
@@ -84,7 +84,7 @@ test('S20 · an empty or whitespace-only query shows the type-to-search state an
     respond(envelope([]))
   })
 
-  await page.goto('/socios')
+  await page.goto('/members')
   await expect(page.getByRole('heading', { name: 'Escribí para buscar' })).toBeVisible()
   await expect(
     page.getByText(
@@ -125,7 +125,7 @@ test('S1 · a search renders the returned rows and their contact data', async ({
     )
   })
 
-  await page.goto('/socios')
+  await page.goto('/members')
   await openSearch(page).fill('ar')
   const rows = page.locator('tbody tr')
   await expect(rows).toHaveCount(2)
@@ -152,7 +152,7 @@ test('S27 · the state is its own badge, never text concatenated into the cell',
     ),
   )
 
-  await page.goto('/socios')
+  await page.goto('/members')
   await openSearch(page).fill('ar')
   const stateCells = page.locator('tbody tr td[data-label="Estado"]')
   await expect(stateCells).toHaveCount(2)
@@ -190,7 +190,7 @@ test('S20 · pagination follows the envelope’s next and previous links', async
     respond(url.searchParams.get('page') === '2' ? secondPage : firstPage)
   })
 
-  await page.goto('/socios')
+  await page.goto('/members')
   await openSearch(page).fill('ar')
   await expect(page.locator('tbody tr').first()).toContainText('Primera página')
   await expect(page.getByRole('button', { name: /Anterior/ })).toBeDisabled()
@@ -215,7 +215,7 @@ test('S24 · profesor reads the listing without write affordances, recepción se
   for (const role of ['profesor', 'recepcion']) {
     await boot(page, role)
     await stubMembers(page, ({ respond }) => respond(envelope([member(1)])))
-    await page.goto('/socios')
+    await page.goto('/members')
     await openSearch(page).fill('ar')
     await expect(page.locator('tbody tr')).toHaveCount(1)
 
@@ -247,7 +247,7 @@ test('S20 · no matches gives its own empty state and clears back to the type-to
   await boot(page)
   await stubMembers(page, ({ respond }) => respond(envelope([])))
 
-  await page.goto('/socios')
+  await page.goto('/members')
   await openSearch(page).fill('zuluaga')
   await expect(
     page.getByRole('heading', { name: /Ningún socio coincide con/ }),
@@ -275,7 +275,7 @@ test('S1 · a failing API request is visible instead of an empty listing', async
     respond({ detail: 'No se pudo cargar el listado.' }, 500),
   )
 
-  await page.goto('/socios')
+  await page.goto('/members')
   await openSearch(page).fill('ar')
   const alert = page.getByRole('alert')
   await expect(alert).toBeVisible()
@@ -290,7 +290,7 @@ test('S1 · on a phone the row becomes a labelled card and the state keeps its o
   await boot(page)
   await stubMembers(page, ({ respond }) => respond(envelope([member(1)])))
 
-  await page.goto('/socios')
+  await page.goto('/members')
   await openSearch(page).fill('ar')
   const row = page.locator('tbody tr')
   await expect(row).toHaveCount(1)
@@ -318,7 +318,7 @@ test('preserve · the other sections keep their placeholder and PageShell’s de
   page,
 }) => {
   await boot(page)
-  await page.goto('/membresias')
+  await page.goto('/memberships')
   await expect(
     page.getByText('Las pantallas de membresías estarán disponibles próximamente.'),
   ).toBeVisible()

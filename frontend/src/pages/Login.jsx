@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { useNavigate } from 'react-router'
 import { useAuth } from '../auth-context.js'
-import { Field, FieldError } from '../components/field.jsx'
+import { Field, FieldError } from '../components/Field.jsx'
 
 export default function Login() {
   const { login } = useAuth()
@@ -43,7 +43,7 @@ export default function Login() {
   // The clearing rule, in one place for this screen (S7): a change clears that
   // field's flag as the value changes and touches nothing else, so the other
   // field keeps its border, its wiring and the shared message while it is still
-  // invalid. It lives here and not in `components/field.jsx` because the state it
+  // invalid. It lives here and not in `components/Field.jsx` because the state it
   // clears is this screen's — the module only renders the three consequences of a
   // flag it is given (S2).
   function edit(field, setValue) {

@@ -75,13 +75,13 @@ class SpaServingTests(TestCase):
 
     def test_client_side_route_serves_spa_index(self):
         with override_settings(FRONTEND_DIST=self.dist):
-            response = self.client.get('/socios/nuevo')
+            response = self.client.get('/members/new')
         self.assertEqual(response.status_code, 200)
         self.assertIn(b'spa-marker', response.content)
 
     def test_spa_routes_return_404_when_frontend_is_not_built(self):
         with override_settings(FRONTEND_DIST=self.dist / 'missing'):
-            response = self.client.get('/socios/nuevo')
+            response = self.client.get('/members/new')
         self.assertEqual(response.status_code, 404)
 
 

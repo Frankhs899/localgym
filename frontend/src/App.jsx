@@ -4,13 +4,13 @@ import { useAuth } from './auth-context.js'
 import Shell from './components/Shell.jsx'
 import Home from './pages/Home.jsx'
 import Login from './pages/Login.jsx'
-import Perfil from './pages/Perfil.jsx'
+import Profile from './pages/Profile.jsx'
 import Section from './pages/Section.jsx'
-import SinPermiso from './pages/SinPermiso.jsx'
-import Socios from './pages/Socios.jsx'
-import SociosAlta from './pages/SociosAlta.jsx'
-import SocioDetalle from './pages/SocioDetalle.jsx'
-import { ALL_ROLES, SECTIONS, SOCIOS_WRITE_ROLES } from './sections.js'
+import Forbidden from './pages/Forbidden.jsx'
+import Members from './pages/Members.jsx'
+import MemberNew from './pages/MemberNew.jsx'
+import MemberDetail from './pages/MemberDetail.jsx'
+import { ALL_ROLES, SECTIONS, MEMBER_WRITE_ROLES } from './sections.js'
 
 // Cold-boot placeholder, painted on the system's canvas: it is the first thing the
 // screen shows and it used to flash a light `slate-100` surface on a dark app (the
@@ -55,7 +55,7 @@ function RequireRoles({ roles, children }) {
   }
   // S10: roles without permission for the route see the "Sin permiso" screen.
   if (!roles.includes(user.role)) {
-    return <SinPermiso />
+    return <Forbidden />
   }
   return children
 }
@@ -71,20 +71,20 @@ export default function App() {
             {/* S24: the form is a write route; profesor never sees it, even by
                 typing the URL. */}
             <Route
-              path="/socios/nuevo"
+              path="/members/new"
               element={
-                <RequireRoles roles={SOCIOS_WRITE_ROLES}>
-                  <SociosAlta />
+                <RequireRoles roles={MEMBER_WRITE_ROLES}>
+                  <MemberNew />
                 </RequireRoles>
               }
             />
             {/* The ficha is a read route for all three roles; its write
                 affordances are decided inside the screen. */}
             <Route
-              path="/socios/:pk"
+              path="/members/:id"
               element={
                 <RequireRoles roles={ALL_ROLES}>
-                  <SocioDetalle />
+                  <MemberDetail />
                 </RequireRoles>
               }
             />
@@ -94,8 +94,8 @@ export default function App() {
                 path={section.path}
                 element={
                   <RequireRoles roles={section.roles}>
-                    {section.path === '/socios' ? (
-                      <Socios />
+                    {section.path === '/members' ? (
+                      <Members />
                     ) : (
                       <Section section={section} />
                     )}
@@ -103,7 +103,7 @@ export default function App() {
                 }
               />
             ))}
-            <Route path="/perfil" element={<Perfil />} />
+            <Route path="/profile" element={<Profile />} />
           </Route>
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>

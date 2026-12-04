@@ -5,8 +5,8 @@ import { api } from '../api.js'
 import { useAuth } from '../auth-context.js'
 import PageShell from '../components/PageShell.jsx'
 import StateBadge from '../components/StateBadge.jsx'
-import { Field, FieldError } from '../components/field.jsx'
-import { SOCIOS_WRITE_ROLES } from '../sections.js'
+import { Field, FieldError } from '../components/Field.jsx'
+import { MEMBER_WRITE_ROLES } from '../sections.js'
 
 // T11 · detalle y baja (S1, S4, S12, S14, S15, S21, S23-S25, S27). The ficha
 // reads the selected member from /api/members/<pk>/; writes are explicit: a
@@ -30,17 +30,17 @@ const FORM_KEYS = [
 ]
 
 const IDS = {
-  document_number: 'socios-detalle-docnum',
-  document_type: 'socios-detalle-tipodoc-ro',
-  first_name: 'socios-detalle-nombre',
-  last_name: 'socios-detalle-apellidos',
-  birth_date: 'socios-detalle-fnac',
-  phone: 'socios-detalle-tel',
-  email: 'socios-detalle-correo',
-  emergency_contact_first_name: 'socios-detalle-em-nombres',
-  emergency_contact_last_name: 'socios-detalle-em-apellidos',
-  emergency_contact_phone: 'socios-detalle-em-tel',
-  emergency_contact_relationship: 'socios-detalle-em-parentesco',
+  document_number: 'member-detail-document-number',
+  document_type: 'member-detail-document-type',
+  first_name: 'member-detail-first-name',
+  last_name: 'member-detail-last-name',
+  birth_date: 'member-detail-birth-date',
+  phone: 'member-detail-phone',
+  email: 'member-detail-email',
+  emergency_contact_first_name: 'member-detail-emergency-contact-first-name',
+  emergency_contact_last_name: 'member-detail-emergency-contact-last-name',
+  emergency_contact_phone: 'member-detail-emergency-contact-phone',
+  emergency_contact_relationship: 'member-detail-emergency-contact-relationship',
 }
 
 // A 403 from S23 is a field error: it must never become a generic failure at
@@ -122,28 +122,28 @@ function DataRow({ label, children }) {
 
 // The dialog is portalled to <body>: the background (#root) is made inert while
 // the modal is open, and the modal must stay outside the node it disables.
-function BajaModal({ name, cancelRef, busy, error, onCancel, onConfirm }) {
+function DeactivateModal({ name, cancelRef, busy, error, onCancel, onConfirm }) {
   return createPortal(
-    <div className="baja-scrim">
+    <div className="deactivate-scrim">
       <div
         role="dialog"
         aria-modal="true"
-        aria-labelledby="socio-baja-titulo"
-        aria-describedby="socio-baja-copia"
+        aria-labelledby="member-deactivate-title"
+        aria-describedby="member-deactivate-copy"
         className="w-[min(420px,calc(100%_-_var(--spacing-section)))] rounded-panel border border-line-strong bg-panel p-group"
       >
         <h2
-          id="socio-baja-titulo"
+          id="member-deactivate-title"
           className="mb-stack font-display text-head font-semibold text-text"
         >
           ¿Dar de baja a {name}?
         </h2>
-        <p id="socio-baja-copia" className="mb-group text-body text-text-2">
+        <p id="member-deactivate-copy" className="mb-group text-body text-text-2">
           El socio pasa a inactivo y sigue apareciendo en el listado con su estado.
           La foto y sus datos se conservan.
         </p>
         {error && (
-          <FieldError id="socio-baja-error" messages={error} className="mb-group" />
+          <FieldError id="member-deactivate-error" messages={error} className="mb-group" />
         )}
         <div className="flex flex-wrap justify-end gap-stack">
           <button ref={cancelRef} type="button" onClick={onCancel} className={ghostButton}>
@@ -164,17 +164,17 @@ function BajaModal({ name, cancelRef, busy, error, onCancel, onConfirm }) {
   )
 }
 
-export default function SocioDetalle() {
-  const { pk } = useParams()
+export default function MemberDetail() {
+  const { id } = useParams()
   const { user } = useAuth()
-  const canWrite = SOCIOS_WRITE_ROLES.includes(user.role)
+  const canWrite = MEMBER_WRITE_ROLES.includes(user.role)
   // S14/S23: recepción writes the rest of the ficha, but only admin owns the
   // document identity; the two affordances are deliberately not the same one.
   const canEditDocument = user.role === 'admin'
   const [member, setMember] = useState(null)
   const [form, setForm] = useState(null)
   const [loadedPk, setLoadedPk] = useState(null)
-  const loading = loadedPk !== pk
+  const loading = loadedPk !== id
   const [loadError, setLoadError] = useState('')
   const [editing, setEditing] = useState(false)
   const [fieldErrors, setFieldErrors] = useState(null)
@@ -185,9 +185,9 @@ export default function SocioDetalle() {
   const [photoVersion, setPhotoVersion] = useState(0)
   const [photoError, setPhotoError] = useState('')
   const [uploading, setUploading] = useState(false)
-  const [bajaOpen, setBajaOpen] = useState(false)
-  const [bajaBusy, setBajaBusy] = useState(false)
-  const [bajaError, setBajaError] = useState('')
+  const [deactivateOpen, setDeactivateOpen] = useState(false)
+  const [deactivateBusy, setDeactivateBusy] = useState(false)
+  const [deactivateError, setDeactivateError] = useState('')
   const triggerRef = useRef(null)
   const cancelRef = useRef(null)
 
@@ -200,43 +200,43 @@ export default function SocioDetalle() {
 
   useEffect(() => {
     let active = true
-    api(`/api/members/${pk}/`)
+    api(`/api/members/${id}/`)
       .then(({ data }) => {
         if (active) {
           setMember(data)
           setForm(toForm(data))
           setLoadError('')
-          setLoadedPk(pk)
+          setLoadedPk(id)
         }
       })
       .catch((error) => {
         if (active) {
           setLoadError(genericMessage(error.data, error.message))
-          setLoadedPk(pk)
+          setLoadedPk(id)
         }
       })
     return () => {
       active = false
     }
-  }, [pk])
+  }, [id])
 
   // Closing always restores the background first: focusing an element inside
   // an inert root is a no-op, so the order here is part of the contract.
-  const closeBaja = useCallback((focusTrigger = true) => {
+  const closeDeactivate = useCallback((focusTrigger = true) => {
     const root = document.getElementById('root')
     if (root) {
       root.inert = false
     }
-    setBajaOpen(false)
-    setBajaBusy(false)
-    setBajaError('')
+    setDeactivateOpen(false)
+    setDeactivateBusy(false)
+    setDeactivateError('')
     if (focusTrigger && triggerRef.current) {
       triggerRef.current.focus()
     }
   }, [])
 
   useEffect(() => {
-    if (!bajaOpen) {
+    if (!deactivateOpen) {
       return undefined
     }
     const root = document.getElementById('root')
@@ -249,7 +249,7 @@ export default function SocioDetalle() {
     function handleKeyDown(event) {
       if (event.key === 'Escape') {
         event.preventDefault()
-        closeBaja()
+        closeDeactivate()
       }
     }
     document.addEventListener('keydown', handleKeyDown)
@@ -259,7 +259,7 @@ export default function SocioDetalle() {
         root.inert = false
       }
     }
-  }, [bajaOpen, closeBaja])
+  }, [deactivateOpen, closeDeactivate])
 
   function clearError(key) {
     setFieldErrors((errors) => {
@@ -291,7 +291,7 @@ export default function SocioDetalle() {
       invalid: Boolean(messages),
       // The document type has two presentations (segmented for admin, read-only
       // for recepción); one error id serves both.
-      errorId: key === 'document_type' ? 'socios-detalle-tipodoc-error' : `${IDS[key]}-error`,
+      errorId: key === 'document_type' ? 'member-detail-document-type-error' : `${IDS[key]}-error`,
       error: messages,
     }
   }
@@ -373,12 +373,12 @@ export default function SocioDetalle() {
     }
   }
 
-  async function confirmBaja() {
-    if (!member || bajaBusy) {
+  async function confirmDeactivate() {
+    if (!member || deactivateBusy) {
       return
     }
-    setBajaBusy(true)
-    setBajaError('')
+    setDeactivateBusy(true)
+    setDeactivateError('')
     try {
       const { data } = await api(`/api/members/${member.id}/`, {
         method: 'PATCH',
@@ -389,10 +389,10 @@ export default function SocioDetalle() {
       setForm(toForm(updated))
       setEditing(false)
       setStatus('Socio dado de baja. Pasa a inactivo; sus datos y su foto se conservan.')
-      closeBaja()
+      closeDeactivate()
     } catch (error) {
-      setBajaError(genericMessage(error.data, error.message))
-      setBajaBusy(false)
+      setDeactivateError(genericMessage(error.data, error.message))
+      setDeactivateBusy(false)
     }
   }
 
@@ -445,10 +445,10 @@ export default function SocioDetalle() {
       )}
 
       <section
-        aria-labelledby="socios-detalle-foto-t"
+        aria-labelledby="member-detail-photo-title"
         className="mt-group rounded-panel border border-line-strong bg-panel p-stack md:p-group"
       >
-        <h2 id="socios-detalle-foto-t" className={blockTitle}>
+        <h2 id="member-detail-photo-title" className={blockTitle}>
           Foto del socio
         </h2>
         <p className={blockSub}>La cara, nunca el documento de identidad</p>
@@ -480,7 +480,7 @@ export default function SocioDetalle() {
             {canWrite && (
               <>
                 <input
-                  id="socios-detalle-foto"
+                  id="member-detail-photo"
                   type="file"
                   accept="image/jpeg,image/png,image/webp"
                   disabled={uploading}
@@ -488,7 +488,7 @@ export default function SocioDetalle() {
                   className="sr-only"
                 />
                 <label
-                  htmlFor="socios-detalle-foto"
+                  htmlFor="member-detail-photo"
                   className={`${ghostButton} mt-tight cursor-pointer`}
                 >
                   {uploading ? 'Subiendo…' : 'Reemplazar foto'}
@@ -498,15 +498,15 @@ export default function SocioDetalle() {
           </div>
         </div>
         {photoError && (
-          <FieldError id="socios-detalle-foto-error" messages={photoError} className="mt-stack" />
+          <FieldError id="member-detail-photo-error" messages={photoError} className="mt-stack" />
         )}
       </section>
 
       <section
-        aria-labelledby="socios-detalle-ficha-t"
+        aria-labelledby="member-detail-record-title"
         className="mt-group rounded-panel border border-line-strong bg-panel p-stack md:p-group"
       >
-        <h2 id="socios-detalle-ficha-t" className={blockTitle}>
+        <h2 id="member-detail-record-title" className={blockTitle}>
           Ficha del socio
         </h2>
         <p className={blockSub}>Lo que los tres roles ven al abrir el registro.</p>
@@ -562,8 +562,8 @@ export default function SocioDetalle() {
                   type="button"
                   disabled={!member.is_active}
                   onClick={() => {
-                    setBajaError('')
-                    setBajaOpen(true)
+                    setDeactivateError('')
+                    setDeactivateOpen(true)
                   }}
                   aria-haspopup="dialog"
                   className={dangerButton}
@@ -584,7 +584,7 @@ export default function SocioDetalle() {
                   autoComplete="off"
                   readOnly={!canEditDocument}
                   aria-readonly={canEditDocument ? undefined : 'true'}
-                  describedBy={canEditDocument ? undefined : 'socios-detalle-doc-expl'}
+                  describedBy={canEditDocument ? undefined : 'member-detail-document-hint'}
                   suffix={canEditDocument ? undefined : lockIcon()}
                   value={form.document_number}
                   onChange={edit('document_number')}
@@ -593,14 +593,14 @@ export default function SocioDetalle() {
               </div>
 
               <div>
-                <span id="socios-detalle-tipodoc-l" className={groupLabel}>
+                <span id="member-detail-document-type-label" className={groupLabel}>
                   Tipo de documento
                 </span>
                 {canEditDocument ? (
                   <>
                     <div
                       role="group"
-                      aria-labelledby="socios-detalle-tipodoc-l"
+                      aria-labelledby="member-detail-document-type-label"
                       aria-invalid={docTypeError.invalid || undefined}
                       aria-describedby={
                         docTypeError.invalid ? docTypeError.errorId : undefined
@@ -643,7 +643,7 @@ export default function SocioDetalle() {
                       autoComplete="off"
                       readOnly
                       aria-readonly="true"
-                      describedBy="socios-detalle-doc-expl"
+                      describedBy="member-detail-document-hint"
                       suffix={lockIcon()}
                       value={form.document_type}
                       onChange={() => {}}
@@ -652,7 +652,7 @@ export default function SocioDetalle() {
                   </div>
                 )}
                 {!canEditDocument && (
-                  <p id="socios-detalle-doc-expl" className={hint}>
+                  <p id="member-detail-document-hint" className={hint}>
                     El documento lo edita un administrador; tu rol lo ve, pero no lo
                     modifica.
                   </p>
@@ -715,7 +715,7 @@ export default function SocioDetalle() {
             </div>
 
             <fieldset
-              aria-labelledby="socios-detalle-emerg-t"
+              aria-labelledby="member-detail-emergency-title"
               className="m-0 mt-group rounded-control bg-panel-2 p-stack md:p-group"
             >
               <legend className="px-tight text-label font-semibold tracking-[0.08em] text-muted uppercase">
@@ -773,7 +773,7 @@ export default function SocioDetalle() {
             </fieldset>
 
             {saveError && (
-              <FieldError id="socios-detalle-save-error" messages={saveError} className="mt-stack" />
+              <FieldError id="member-detail-save-error" messages={saveError} className="mt-stack" />
             )}
 
             <div className="mt-group flex flex-wrap items-center gap-stack">
@@ -801,14 +801,14 @@ export default function SocioDetalle() {
         )}
       </section>
 
-      {bajaOpen && (
-        <BajaModal
+      {deactivateOpen && (
+        <DeactivateModal
           name={fullName(member)}
           cancelRef={cancelRef}
-          busy={bajaBusy}
-          error={bajaError}
-          onCancel={() => closeBaja()}
-          onConfirm={confirmBaja}
+          busy={deactivateBusy}
+          error={deactivateError}
+          onCancel={() => closeDeactivate()}
+          onConfirm={confirmDeactivate}
         />
       )}
     </PageShell>

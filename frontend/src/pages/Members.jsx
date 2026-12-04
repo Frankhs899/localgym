@@ -4,8 +4,8 @@ import { api } from '../api.js'
 import { useAuth } from '../auth-context.js'
 import PageShell from '../components/PageShell.jsx'
 import StateBadge from '../components/StateBadge.jsx'
-import { Field } from '../components/field.jsx'
-import { SOCIOS_WRITE_ROLES } from '../sections.js'
+import { Field } from '../components/Field.jsx'
+import { MEMBER_WRITE_ROLES } from '../sections.js'
 
 // T11 · listing only (S1, S20, S24, S27). Search, accent/case folding, ordering
 // and the 15-row page size belong to the backend: this screen sends `q` and
@@ -67,9 +67,9 @@ function StateBox({ title, children }) {
   )
 }
 
-export default function Socios() {
+export default function Members() {
   const { user } = useAuth()
-  const readOnly = !SOCIOS_WRITE_ROLES.includes(user.role)
+  const readOnly = !MEMBER_WRITE_ROLES.includes(user.role)
   const navigate = useNavigate()
   const { state: locationState } = useLocation()
   const created = locationState?.created
@@ -170,7 +170,7 @@ export default function Socios() {
       <div className="flex flex-wrap items-start gap-stack border-b border-line bg-bg px-stack py-stack md:px-section">
         <div className="min-w-[240px] max-w-[420px] flex-1 basis-full md:basis-[340px]">
           <Field
-            id="socios-q"
+            id="members-q"
             label="Buscar socios"
             type="search"
             placeholder="Nombre, apellidos o documento"
@@ -190,7 +190,7 @@ export default function Socios() {
           <div className="flex flex-wrap items-center gap-inset md:ml-auto">
             <button
               type="button"
-              onClick={() => navigate('/socios/nuevo')}
+              onClick={() => navigate('/members/new')}
               className="min-h-[36px] rounded-control bg-accent px-inset py-tight text-body font-semibold text-accent-ink transition-colors hover:bg-accent-hover"
             >
               Nuevo socio
@@ -303,11 +303,11 @@ export default function Socios() {
                   <tr
                     key={member.id}
                     tabIndex={0}
-                    onClick={() => navigate(`/socios/${member.id}`)}
+                    onClick={() => navigate(`/members/${member.id}`)}
                     onKeyDown={(event) => {
                       if (event.key === 'Enter' || event.key === ' ') {
                         event.preventDefault()
-                        navigate(`/socios/${member.id}`)
+                        navigate(`/members/${member.id}`)
                       }
                     }}
                     className="cursor-pointer border-b border-line hover:bg-panel max-[700px]:mb-stack max-[700px]:block max-[700px]:rounded-panel max-[700px]:border max-[700px]:bg-panel max-[700px]:p-inset"
@@ -362,7 +362,7 @@ export default function Socios() {
                             title="Editar la ficha"
                             onClick={(event) => {
                               event.stopPropagation()
-                              navigate(`/socios/${member.id}`)
+                              navigate(`/members/${member.id}`)
                             }}
                             className="rounded-control border border-line-strong px-inset py-tight text-meta font-semibold text-text transition-colors hover:bg-panel-2"
                           >
@@ -373,7 +373,7 @@ export default function Socios() {
                             title="Dar de baja desde la ficha"
                             onClick={(event) => {
                               event.stopPropagation()
-                              navigate(`/socios/${member.id}`)
+                              navigate(`/members/${member.id}`)
                             }}
                             className="rounded-control border border-danger px-inset py-tight text-meta font-semibold text-danger transition-colors hover:bg-panel-2"
                           >

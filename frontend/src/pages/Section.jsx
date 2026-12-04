@@ -4,7 +4,7 @@ import { useAuth } from '../auth-context.js'
 export default function Section({ section }) {
   const { user } = useAuth()
   // S24: the professor reads Socios but cannot manage it.
-  const readOnly = section.path === '/socios' && user.role === 'profesor'
+  const readOnly = section.path === '/members' && user.role === 'profesor'
   return (
     <PageShell title={section.label}>
       <div className="rounded-panel border border-line-strong bg-panel p-group">

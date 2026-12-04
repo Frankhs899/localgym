@@ -8,7 +8,7 @@
 // `line-height:16px` on the control: without it the inherited 1.45 makes the field
 // 38.3 px and the `min-height` never binds.
 //
-// One owner for the contract above: `pages/Login.jsx` and `pages/Perfil.jsx` used
+// One owner for the contract above: `pages/Login.jsx` and `pages/Profile.jsx` used
 // to carry byte-identical copies, so a change to either could drift silently
 // (R2-001/R2-002, S2).
 const fieldClass =

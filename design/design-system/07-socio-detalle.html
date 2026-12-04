@@ -251,8 +251,8 @@
   /* El velo usa el token --scrim con una clase PROPIA: .scrim es del nav del shell
      (shell.js hace document.querySelector('.scrim')), y una overlay que la reutilizase
      robaría o perdería ese cierre según orden del documento. */
-  .baja-scrim{position:fixed;inset:0;z-index:45;display:grid;place-items:center;background:var(--scrim)}
-  .baja-scrim[hidden]{display:none}
+  .deactivate-scrim{position:fixed;inset:0;z-index:45;display:grid;place-items:center;background:var(--scrim)}
+  .deactivate-scrim[hidden]{display:none}
   .dialog{
     width:min(420px,calc(100% - var(--space-section)));
     padding:var(--space-group);background:var(--panel);
@@ -265,7 +265,7 @@
      stage; el dialog real está al final del body, fuera de .shell, para que inert
      sobre ese nodo no lo alcance. */
   .stage{position:relative;min-height:300px;margin:var(--space-group) 0 0;overflow:hidden;border-radius:var(--radius-panel)}
-  .stage .baja-scrim{position:absolute;z-index:1}
+  .stage .deactivate-scrim{position:absolute;z-index:1}
   /* Foco pintado para la lámina estática de la decisión destructiva: el mismo dibujo
      que la regla de foco global (:focus-visible) da; un board estático no recibe
      foco real, así que la lámina lo pinta para poder mostrar el estado. */
@@ -518,10 +518,10 @@
 
           <p class="rule"><b>Cerrado</b> — no pinta nada propio: el velo real lleva <b>hidden</b>, el fondo queda activo y la única huella es el gatillo de la ficha.</p>
 
-          <!-- Estado abierto: velo --scrim en clase propia (.baja-scrim; la clase .scrim
+          <!-- Estado abierto: velo --scrim en clase propia (.deactivate-scrim; la clase .scrim
                es del nav del shell y este velo no la reutiliza) y el dialog centrado. -->
           <div class="stage">
-            <div class="baja-scrim">
+            <div class="deactivate-scrim">
               <div class="dialog">
                 <h3 class="dlg-title">¿Dar de baja a Juana Pinzón Ardila?</h3>
                 <p class="dlg-copy">El socio pasa a inactivo y sale del listado de activos. La foto y sus datos se conservan; puede volverse a activar desde esta misma ficha.</p>
@@ -532,12 +532,12 @@
               </div>
             </div>
           </div>
-          <p class="rule"><b>Abierto</b> — velo <b>--scrim</b> en <b>.baja-scrim</b>, el fondo a <b>inert</b> (no es <b>aria-hidden</b>: el markup no miente, lo inalcanzable queda inerte) y foco inicial en <b>Cancelar</b>, la acción segura: Enter solo nunca da de baja. <b>Escape</b> cierra y el foco vuelve al gatillo.</p>
+          <p class="rule"><b>Abierto</b> — velo <b>--scrim</b> en <b>.deactivate-scrim</b>, el fondo a <b>inert</b> (no es <b>aria-hidden</b>: el markup no miente, lo inalcanzable queda inerte) y foco inicial en <b>Cancelar</b>, la acción segura: Enter solo nunca da de baja. <b>Escape</b> cierra y el foco vuelve al gatillo.</p>
 
           <!-- Estado decisión destructiva: el anillo del confirm se pinta (.is-focus,
                el mismo dibujo que :focus-visible); un board estático no recibe foco. -->
           <div class="stage">
-            <div class="baja-scrim">
+            <div class="deactivate-scrim">
               <div class="dialog">
                 <h3 class="dlg-title">¿Dar de baja a Juana Pinzón Ardila?</h3>
                 <p class="dlg-copy">El socio pasa a inactivo y sale del listado de activos. La foto y sus datos se conservan; puede volverse a activar desde esta misma ficha.</p>
@@ -562,7 +562,7 @@
      nodo va a inert y el foco no puede salir de la ventana; el velo lleva su clase
      propia (la .scrim del shell sigue resolviendo el nav) y el confirm es la
      confirmación, no el lugar que aplica la baja. -->
-<div class="baja-scrim" id="baja-scrim" hidden>
+<div class="deactivate-scrim" id="deactivate-scrim" hidden>
   <div class="dialog" role="dialog" aria-modal="true" aria-labelledby="baja-dlg-t" aria-describedby="baja-dlg-txt">
     <h2 class="dlg-title" id="baja-dlg-t">¿Dar de baja a Juana Pinzón Ardila?</h2>
     <p class="dlg-copy" id="baja-dlg-txt">El socio pasa a inactivo y sale del listado de activos. La foto y sus datos se conservan; puede volverse a activar desde esta misma ficha.</p>
@@ -581,7 +581,7 @@
 (function(){
   'use strict';
   var trigger=document.getElementById('baja-trigger');
-  var scrim=document.getElementById('baja-scrim');
+  var scrim=document.getElementById('deactivate-scrim');
   var shellEl=document.querySelector('.shell');
   function open(){
     if(document.body.classList.contains('nav-open')){
