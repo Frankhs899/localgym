@@ -119,7 +119,7 @@ class MemberViewSet(viewsets.ModelViewSet):
         if upload.size > MAX_UPLOAD_BYTES:
             raise ValidationError({'photo': [UPLOAD_TOO_LARGE_MESSAGE]})
         try:
-            encoded = process_photo(upload.read())
+            encoded = process_photo(upload.read(), member_id=member.pk)
         except PhotoBusyError as exc:
             # S2: keep the keyed photo error shape the SPA parses, with a
             # different status because no slot became available in time.

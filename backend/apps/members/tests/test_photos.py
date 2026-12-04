@@ -643,6 +643,44 @@ class PhotoReplacementTests(PhotoApiTestCase):
         self.assertFalse(self.member.photo)
 
 
+class PhotoDownloadReplacementTests(PhotoApiTestCase):
+    def test_s4_in_flight_download_survives_replacement_and_the_sweep_collects_old_file(self):
+        first = self.upload(image_bytes(size=(400, 200)), name='first.png')
+        self.assertEqual(first.status_code, 200)
+        _, original_bytes, _ = stored_image(self.member)
+        old_name = self.member.photo.name
+        old_path = Path(settings.MEDIA_ROOT) / old_name
+
+        # The response has not been consumed yet: the replacement happens
+        # while its body is still in flight (S4).
+        download = self.download(self.admin)
+        self.assertEqual(download.status_code, 200)
+        replacement = self.upload(image_bytes(size=(600, 300)), name='second.png')
+        self.assertEqual(replacement.status_code, 200)
+
+        body = b''.join(download.streaming_content)
+        download.close()
+        self.assertEqual(body, original_bytes)
+        self.assertTrue(old_path.is_file())
+
+        _, new_bytes, _ = stored_image(self.member)
+        self.assertNotEqual(new_bytes, original_bytes)
+        new_path = Path(settings.MEDIA_ROOT) / self.member.photo.name
+        self.assertNotEqual(old_path, new_path)
+        self.assertTrue(new_path.is_file())
+
+        # The sweep, and only the sweep, collects the unreferenced old file.
+        old_mtime = time.time() - 3600
+        os.utime(old_path, (old_mtime, old_mtime))
+        output = io.StringIO()
+        call_command('members_sweep_photos', stdout=output)
+
+        self.assertFalse(old_path.exists())
+        self.assertTrue(new_path.is_file())
+        self.assertIn(f'Eliminado: {old_name}', output.getvalue())
+        self.assertEqual([path for path in self.media_files() if path.is_file()], [new_path])
+
+
 class PhotoAccessTests(PhotoApiTestCase):
     def setUp(self):
         super().setUp()

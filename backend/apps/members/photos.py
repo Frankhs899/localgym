@@ -6,6 +6,8 @@ the real format, applies EXIF orientation, strips metadata, rescales to an
 reach storage; the previous file is left unreferenced for the startup sweep (S3).
 """
 
+import logging
+import time
 import warnings
 from io import BytesIO
 from threading import BoundedSemaphore
@@ -30,6 +32,8 @@ METADATA_INFO_KEYS = ('exif', 'Raw profile type exif', 'xmp', 'XML:com.adobe.xmp
 # work instead of letting simultaneous requests exhaust RAM (S2).
 PROCESSING_SLOTS = BoundedSemaphore(2)
 PROCESSING_WAIT_SECONDS = 10
+logger = logging.getLogger(__name__)
+SLOW_PROCESSING_SECONDS = 2.0
 
 UPLOAD_TOO_LARGE_MESSAGE = 'La foto no puede superar 5 MB.'
 OUTPUT_TOO_LARGE_MESSAGE = 'La foto procesada no puede superar 5 MB.'
@@ -60,8 +64,9 @@ def jpeg_draft_target(size):
     return (max(1, width * JPEG_DRAFT_LONG_SIDE // height), JPEG_DRAFT_LONG_SIDE)
 
 
-def process_photo(raw):
+def process_photo(raw, member_id=None):
     """Return processed JPEG bytes, or raise a public PhotoError/BusyError."""
+    started = time.monotonic()
     if len(raw) > MAX_UPLOAD_BYTES:
         raise PhotoError(UPLOAD_TOO_LARGE_MESSAGE)
 
@@ -85,11 +90,13 @@ def process_photo(raw):
                 # dropped below, after the rotation has been applied.
                 oriented = ImageOps.exif_transpose(source) or source.copy()
 
+        source_dimensions = oriented.size
         with oriented:
             for key in METADATA_INFO_KEYS:
                 oriented.info.pop(key, None)
             # thumbnail() never enlarges an image smaller than the target.
             oriented.thumbnail((LONG_SIDE, LONG_SIDE), Image.Resampling.LANCZOS)
+            output_dimensions = oriented.size
             with oriented.convert('RGB') as encoded_image:
                 output = BytesIO()
                 encoded_image.save(output, format='JPEG', quality=JPEG_QUALITY)
@@ -97,6 +104,22 @@ def process_photo(raw):
 
         if len(encoded) > MAX_OUTPUT_BYTES:
             raise PhotoError(OUTPUT_TOO_LARGE_MESSAGE)
+        duration_ms = (time.monotonic() - started) * 1000
+        level = (
+            logging.WARNING
+            if duration_ms / 1000 > SLOW_PROCESSING_SECONDS
+            else logging.INFO
+        )
+        logger.log(
+            level,
+            'photo processed member_id=%s input_bytes=%s '
+            'source_dimensions=%sx%s output_dimensions=%sx%s duration_ms=%.1f',
+            member_id,
+            len(raw),
+            *source_dimensions,
+            *output_dimensions,
+            duration_ms,
+        )
         return encoded
     except PhotoError:
         raise
