@@ -21,6 +21,7 @@ Branch: `issue/code-english-rename` · Source request: L1
 - T2 — identifier renames, `.deactivate-scrim` across code and artboards (S4) — commit: `7788496`
 - T3 — DOM id renames in code and probes (S5) — commit: `ea635e2`
 - T4 — route renames, catch-all test, convention and stale docs (S6, S7) — commit: `98b084a`
+- T5 — pin the route contract in a probe and finish the English identifier cleanup in the probes (S6; verifier advisories 1-3) — commit:
 
 ## Log
 
@@ -29,6 +30,7 @@ Branch: `issue/code-english-rename` · Source request: L1
 - L3: Owner: "Ya añadí usuarios en la base de datos para verificar los trabajos hechos, pero no tengo problema con que esos datos sean borrados, ¿que me recomiendas?" — answered and accepted: no unit of this slice touches the database (no model, migration or stored value change), so the existing dev data stays and is used to verify the role matrix after T4. Renaming the persisted `role` values is a separate, permission-adjacent contract change and stays out of scope (S8).
 - L4: Parent decision during T2: design/system.md was added to the edit surface so the two prose mentions of the old scrim class follow the code rename — the design authority may not document a class the artboard no longer has. The artboard-local harness ids (baja-trigger, baja-cancel, baja-confirm, baja-dlg-t, baja-dlg-txt, btn-baja) stay: they live only in the static mockup and its self-check, never in shipped product code.
 - L5: Parent decisions during T4: (a) the two system artboards 01-command-dark.html and 02-neutral-signal.html carry the route table in their NAV data arrays, so they were renamed in the same unit — an artboard that promises /socios after the app moved to /members is the drift this slice exists to remove; (b) check-7 grep matches inside the L# log entries of design-debt.md and validaciones-es.md are the expected result, not a failure: the Log is a record of what was said at the time and is never rewritten, so the check applies to living text only; (c) the T3 inventory correction: the deactivation modal ids socio-baja-* were missing from the original plan and were renamed to member-deactivate-* so they do not stay Spanish next to the deactivate* identifiers.
+- L6: Independent verification of T4 (Risk item 3) returned S6/S7/S8 MET with no blockers and three advisories: unpinned routes, no probe for retired paths, Spanish identifiers left in design-contract.spec.js. T5 closes all three.
 
 ## Remainders
 

@@ -237,15 +237,15 @@ test('P1 · the field is 36 px tall, so `min-height` binds on the base-4 scale',
   // and not an import: that duplicate is what can drift silently (R2-001).
   await boot(page, { authed: true })
   await page.goto('/profile')
-  const perfilField = page.locator('#profile-current')
-  await expect(perfilField).toBeVisible()
-  const perfil = await perfilField.evaluate((element) => ({
+  const profileField = page.locator('#profile-current')
+  await expect(profileField).toBeVisible()
+  const profile = await profileField.evaluate((element) => ({
     lineHeight: getComputedStyle(element).lineHeight,
     minHeight: getComputedStyle(element).minHeight,
   }))
-  expect(perfil.minHeight).toBe('36px')
-  expect(perfil.lineHeight).toBe('16px')
-  expect((await perfilField.boundingBox()).height).toBe(36)
+  expect(profile.minHeight).toBe('36px')
+  expect(profile.lineHeight).toBe('16px')
+  expect((await profileField.boundingBox()).height).toBe(36)
 })
 
 test('P2 · keyboard focus paints the accent ring', async ({ page }) => {
@@ -267,10 +267,10 @@ test('P2 · keyboard focus paints the accent ring', async ({ page }) => {
   await page.goto('/profile')
   await expect(page.locator('#profile-current')).toBeVisible()
   await tabUntilFocused(page, 'profile-current')
-  const perfilRing = await outlineOf(page.locator('#profile-current'))
-  expect(perfilRing.style).not.toBe('none')
-  expect(perfilRing.width).toBe('2px')
-  expect(perfilRing.color).toBe(TOKEN_ACCENT)
+  const profileRing = await outlineOf(page.locator('#profile-current'))
+  expect(profileRing.style).not.toBe('none')
+  expect(profileRing.width).toBe('2px')
+  expect(profileRing.color).toBe(TOKEN_ACCENT)
 })
 
 test('P3 · typed text resolves to the text token and stays legible on the field', async ({
@@ -295,12 +295,12 @@ test('P3 · typed text resolves to the text token and stays legible on the field
 
   await boot(page, { authed: true })
   await page.goto('/profile')
-  const perfilField = page.locator('#profile-current')
-  await expect(perfilField).toBeVisible()
-  await perfilField.fill('secreta')
-  const perfil = await textContrastOf(perfilField)
-  expect(perfil.foreground).toBe(TOKEN_TEXT)
-  expect(perfil.ratio).toBeGreaterThanOrEqual(4.5)
+  const profileField = page.locator('#profile-current')
+  await expect(profileField).toBeVisible()
+  await profileField.fill('secreta')
+  const profile = await textContrastOf(profileField)
+  expect(profile.foreground).toBe(TOKEN_TEXT)
+  expect(profile.ratio).toBeGreaterThanOrEqual(4.5)
 })
 
 test('P4 · typing in a field clears that field’s error and nothing else', async ({
@@ -382,40 +382,40 @@ test('P4 · typing in a field clears that field’s error and nothing else', asy
     }),
   )
   await page.goto('/profile')
-  const perfilCurrent = page.locator('#profile-current')
-  const perfilNew = page.locator('#profile-new')
+  const profileCurrent = page.locator('#profile-current')
+  const profileNew = page.locator('#profile-new')
   const currentError = page.locator('#profile-current-error')
   const newError = page.locator('#profile-new-error')
-  await perfilCurrent.fill('vieja')
-  await perfilNew.fill('1234')
+  await profileCurrent.fill('vieja')
+  await profileNew.fill('1234')
   await page.getByRole('button', { name: 'Guardar cambios' }).click()
 
   await expect(currentError).toHaveText('La contraseña actual no es correcta.')
   await expect(newError).toHaveText('Muy corta. Usá al menos 8 caracteres.')
   await expect(page.getByRole('alert')).toHaveCount(2)
-  expect(await borderOf(perfilCurrent)).toBe(TOKEN_DANGER)
-  expect(await borderOf(perfilNew)).toBe(TOKEN_DANGER)
+  expect(await borderOf(profileCurrent)).toBe(TOKEN_DANGER)
+  expect(await borderOf(profileNew)).toBe(TOKEN_DANGER)
 
   // One typed character clears the current-password field only: its key leaves
   // `fieldErrors`, which drops its border, its wiring and its node together.
-  await perfilCurrent.press('x')
-  expect(await borderOf(perfilCurrent)).toBe(TOKEN_LINE_STRONG)
-  expect(await ariaStateOf(perfilCurrent)).toEqual({
+  await profileCurrent.press('x')
+  expect(await borderOf(profileCurrent)).toBe(TOKEN_LINE_STRONG)
+  expect(await ariaStateOf(profileCurrent)).toEqual({
     invalid: null,
     describedBy: null,
   })
   await expect(currentError).toHaveCount(0)
-  expect(await borderOf(perfilNew)).toBe(TOKEN_DANGER)
-  expect(await ariaStateOf(perfilNew)).toEqual({
+  expect(await borderOf(profileNew)).toBe(TOKEN_DANGER)
+  expect(await ariaStateOf(profileNew)).toEqual({
     invalid: 'true',
     describedBy: 'profile-new-error',
   })
   await expect(newError).toBeVisible()
   await expect(page.getByRole('alert')).toHaveCount(1)
 
-  await perfilNew.press('x')
-  expect(await borderOf(perfilNew)).toBe(TOKEN_LINE_STRONG)
-  expect(await ariaStateOf(perfilNew)).toEqual({
+  await profileNew.press('x')
+  expect(await borderOf(profileNew)).toBe(TOKEN_LINE_STRONG)
+  expect(await ariaStateOf(profileNew)).toEqual({
     invalid: null,
     describedBy: null,
   })
@@ -552,11 +552,11 @@ test('P8 · Mi perfil gives every backend message its own field', async ({
     }),
   )
   await page.goto('/profile')
-  const perfilCurrent = page.locator('#profile-current')
-  const perfilNew = page.locator('#profile-new')
-  await expect(perfilCurrent).toBeVisible()
-  await perfilCurrent.fill('vieja')
-  await perfilNew.fill('1234')
+  const profileCurrent = page.locator('#profile-current')
+  const profileNew = page.locator('#profile-new')
+  await expect(profileCurrent).toBeVisible()
+  await profileCurrent.fill('vieja')
+  await profileNew.fill('1234')
   await page.getByRole('button', { name: 'Guardar cambios' }).click()
 
   // Two nodes — one per invalid field — and the form-level node stays out of
@@ -573,11 +573,11 @@ test('P8 · Mi perfil gives every backend message its own field', async ({
 
   // Each field describes its own node and nothing else, which is what keeps the
   // two statements from reading as one shared message on this screen.
-  expect(await ariaStateOf(perfilCurrent)).toEqual({
+  expect(await ariaStateOf(profileCurrent)).toEqual({
     invalid: 'true',
     describedBy: 'profile-current-error',
   })
-  expect(await ariaStateOf(perfilNew)).toEqual({
+  expect(await ariaStateOf(profileNew)).toEqual({
     invalid: 'true',
     describedBy: 'profile-new-error',
   })
