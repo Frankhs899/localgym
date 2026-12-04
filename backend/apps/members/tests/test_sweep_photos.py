@@ -7,6 +7,8 @@ repository.
 
 import io
 import os
+import subprocess
+import sys
 import tempfile
 import time
 from pathlib import Path
@@ -17,6 +19,7 @@ from django.core.management import call_command
 from django.test import override_settings
 
 from apps.members.models import Member
+from apps.members.photos import replace_member_photo
 from apps.members.tests._shared import MemberApiTestCase
 
 PHOTO_DIRECTORY = 'socios'
@@ -140,3 +143,132 @@ class SweepPhotosTests(MemberApiTestCase):
         self.assertTrue(outside.exists())
         self.assertTrue(nested.exists())
         self.assertEqual(Path(settings.MEDIA_ROOT), Path(self.media_temp.name))
+
+    def test_s1_a_separate_process_sweep_keeps_an_upload_in_flight_file(self):
+        from apps.members import photos
+
+        backend_dir = Path(__file__).resolve().parents[3]
+        # An independent Python process: the sweep the launcher or an operator
+        # runs next to the live server, with the row still uncommitted.
+        child_code = '''
+import sys
+import django
+
+django.setup()
+from django.conf import settings
+
+settings.MEDIA_ROOT = sys.argv[1]
+from django.core.management import call_command
+from apps.members.management.commands import members_sweep_photos as sweep
+
+
+class UncommittedRows:
+    def values_list(self, *args, **kwargs):
+        return []
+
+    def filter(self, *args, **kwargs):
+        class Empty:
+            def exists(self):
+                return False
+
+        return Empty()
+
+
+sweep.Member.objects = UncommittedRows()
+call_command('members_sweep_photos', all=True)
+'''
+        child_output = []
+
+        def sweep_from_another_process():
+            env = os.environ.copy()
+            env['DJANGO_SETTINGS_MODULE'] = 'config.settings'
+            env['PYTHONPATH'] = str(backend_dir)
+            result = subprocess.run(
+                [sys.executable, '-c', child_code, self.media_temp.name],
+                cwd=backend_dir,
+                env=env,
+                capture_output=True,
+                text=True,
+                timeout=30,
+            )
+            self.assertEqual(result.returncode, 0, result.stderr)
+            child_output.append(result.stdout)
+
+        real_save = photos.default_storage.save
+
+        def save_then_sweep(name, content):
+            stored_name = real_save(name, content)
+            sweep_from_another_process()
+            return stored_name
+
+        with patch.object(photos.default_storage, 'save', save_then_sweep):
+            replace_member_photo(self.member, b'in-flight jpeg', self.reception)
+
+        stored_path = Path(settings.MEDIA_ROOT) / self.member.photo.name
+        self.assertTrue(stored_path.is_file())
+        self.assertEqual(stored_path.read_bytes(), b'in-flight jpeg')
+        self.assertNotIn('Eliminado:', child_output[0])
+        self.assertIn('Archivos revisados: 1, eliminados: 0, conservados: 1.', child_output[0])
+
+    def test_s1_a_mark_from_a_dead_uploader_is_reclaimed_by_the_sweep(self):
+        stale = self.write_photo('stale.jpg')
+        marker = (
+            Path(self.media_temp.name)
+            / '.photo-uploads'
+            / f'{PHOTO_DIRECTORY}/stale.jpg.uploading'
+        )
+        marker.parent.mkdir(parents=True, exist_ok=True)
+        marker.write_text('2000000000', encoding='ascii')
+
+        output = self.sweep(all=True)
+
+        self.assertFalse(stale.exists())
+        self.assertFalse(marker.exists())
+        self.assertIn('Eliminado: socios/stale.jpg', output)
+        self.assertIn('Archivos revisados: 1, eliminados: 1, conservados: 0.', output)
+
+    def test_s1_each_file_is_decided_against_the_current_reference_state(self):
+        first = self.write_photo('a_first.jpg')
+        late = self.write_photo('z_late.jpg')
+        real_stat = Path.stat
+
+        def stat_and_commit_late_reference(path, *args, **kwargs):
+            if path.name == 'a_first.jpg':
+                self.reference('z_late.jpg')
+            return real_stat(path, *args, **kwargs)
+
+        with patch.object(Path, 'stat', stat_and_commit_late_reference):
+            output = self.sweep()
+
+        self.assertFalse(first.exists())
+        self.assertTrue(late.exists())
+        self.assertIn('Eliminado: socios/a_first.jpg', output)
+        self.assertNotIn('Eliminado: socios/z_late.jpg', output)
+        self.assertIn('Archivos revisados: 2, eliminados: 1, conservados: 1.', output)
+
+    def test_s2_a_file_vanishing_before_stat_does_not_abort_the_sweep(self):
+        vanished = self.write_photo('vanished.jpg')
+        orphan = self.write_photo('z_orphan.jpg')
+        real_stat = Path.stat
+        real_is_file = Path.is_file
+
+        def stat_after_disappearing(path, *args, **kwargs):
+            if path.name == 'vanished.jpg':
+                path.unlink()
+            return real_stat(path, *args, **kwargs)
+
+        def is_file_without_stat(path, *args, **kwargs):
+            if path.name == 'vanished.jpg':
+                return True
+            return real_is_file(path, *args, **kwargs)
+
+        with patch.object(Path, 'stat', stat_after_disappearing), patch.object(
+            Path, 'is_file', is_file_without_stat
+        ):
+            output = self.sweep()
+
+        self.assertFalse(vanished.exists())
+        self.assertFalse(orphan.exists())
+        self.assertNotIn('Eliminado: socios/vanished.jpg', output)
+        self.assertIn('Eliminado: socios/z_orphan.jpg', output)
+        self.assertIn('Archivos revisados: 2, eliminados: 1, conservados: 0.', output)

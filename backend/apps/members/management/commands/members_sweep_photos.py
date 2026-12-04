@@ -7,6 +7,7 @@ from django.conf import settings
 from django.core.management.base import BaseCommand
 
 from apps.members.models import Member, member_photo_path
+from apps.members.photos import upload_is_in_flight
 
 # member_photo_path is the single source of the photo storage prefix.
 PHOTO_DIRECTORY = Path(member_photo_path(None, 'processed.jpg')).parent
@@ -35,7 +36,6 @@ class Command(BaseCommand):
             self.stdout.write('Archivos revisados: 0, eliminados: 0, conservados: 0.')
             return
 
-        referenced = {name for name in Member.objects.values_list('photo', flat=True) if name}
         cutoff = time.time() - GRACE_SECONDS
         scanned = deleted = kept = 0
         for path in sorted(photo_dir.iterdir()):
@@ -43,10 +43,21 @@ class Command(BaseCommand):
                 continue
             scanned += 1
             stored_name = f'{PHOTO_DIRECTORY.as_posix()}/{path.name}'
-            if stored_name in referenced or path.name in referenced:
+            if upload_is_in_flight(stored_name):
                 kept += 1
                 continue
-            if not options['all'] and path.stat().st_mtime > cutoff:
+            # Ask the row for each file: an upload may commit its reference
+            # after this command started but before the sweep reaches it (S1).
+            if Member.objects.filter(photo__in=(stored_name, path.name)).exists():
+                kept += 1
+                continue
+            try:
+                mtime = path.stat().st_mtime
+            except OSError:
+                # Another process or the operator may remove the file
+                # between iterdir() and here: skip it, keep sweeping (S2).
+                continue
+            if not options['all'] and mtime > cutoff:
                 kept += 1
                 continue
             if options['dry_run']:
