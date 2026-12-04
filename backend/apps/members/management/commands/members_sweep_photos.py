@@ -36,6 +36,12 @@ class Command(BaseCommand):
             self.stdout.write('Archivos revisados: 0, eliminados: 0, conservados: 0.')
             return
 
+        referenced_count = Member.objects.exclude(photo='').count()
+        self.stdout.write(
+            f'Revisando fotos en {PHOTO_DIRECTORY.as_posix()}, '
+            f'referenciadas: {referenced_count}.'
+        )
+
         cutoff = time.time() - GRACE_SECONDS
         scanned = deleted = kept = 0
         for path in sorted(photo_dir.iterdir()):

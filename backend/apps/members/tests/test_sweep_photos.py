@@ -162,16 +162,23 @@ from django.core.management import call_command
 from apps.members.management.commands import members_sweep_photos as sweep
 
 
+class EmptyQuerySet:
+    def exists(self):
+        return False
+
+    def count(self):
+        return 0
+
+
 class UncommittedRows:
     def values_list(self, *args, **kwargs):
         return []
 
     def filter(self, *args, **kwargs):
-        class Empty:
-            def exists(self):
-                return False
+        return EmptyQuerySet()
 
-        return Empty()
+    def exclude(self, *args, **kwargs):
+        return EmptyQuerySet()
 
 
 sweep.Member.objects = UncommittedRows()
@@ -245,6 +252,26 @@ call_command('members_sweep_photos', all=True)
         self.assertIn('Eliminado: socios/a_first.jpg', output)
         self.assertNotIn('Eliminado: socios/z_late.jpg', output)
         self.assertIn('Archivos revisados: 2, eliminados: 1, conservados: 1.', output)
+
+    def test_s4_the_sweep_announces_the_directory_and_reference_count_first(self):
+        self.write_photo('referenced.jpg')
+        self.reference('referenced.jpg')
+        self.write_photo('orphan.jpg')
+
+        output = self.sweep()
+
+        lines = output.splitlines()
+        self.assertEqual(lines[0], 'Revisando fotos en socios, referenciadas: 1.')
+        self.assertIn('Eliminado: socios/orphan.jpg', lines)
+        self.assertEqual(lines[-1], 'Archivos revisados: 2, eliminados: 1, conservados: 1.')
+
+        missing = Path(self.media_temp.name) / 'sin-media'
+        with override_settings(MEDIA_ROOT=missing):
+            missing_output = self.sweep()
+        self.assertEqual(missing_output.splitlines(), [
+            f'Carpeta de fotos no encontrada: {missing / PHOTO_DIRECTORY}.',
+            'Archivos revisados: 0, eliminados: 0, conservados: 0.',
+        ])
 
     def test_s2_a_file_vanishing_before_stat_does_not_abort_the_sweep(self):
         vanished = self.write_photo('vanished.jpg')

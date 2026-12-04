@@ -79,6 +79,11 @@ def process_photo(raw, member_id=None):
         raise PhotoError(UPLOAD_TOO_LARGE_MESSAGE)
 
     if not PROCESSING_SLOTS.acquire(timeout=PROCESSING_WAIT_SECONDS):
+        logger.warning(
+            'servidor ocupado member_id=%s espera_segundos=%s',
+            member_id,
+            PROCESSING_WAIT_SECONDS,
+        )
         raise PhotoBusyError(PHOTO_BUSY_MESSAGE)
     try:
         with warnings.catch_warnings():
