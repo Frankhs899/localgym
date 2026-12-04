@@ -1,0 +1,37 @@
+# Feature: photo lifecycle and memory bounds (issue #63)
+
+Owner-approved plan: bounded-memory photo processing, a concurrency cap, and a
+startup sweep as the **single owner** of file deletion. Branch: `issue/63-photo-lifecycle`.
+Design constraint: no Redis, no Celery, no background workers, no external storage.
+
+## Specs
+
+- **S1 — Reduced-scale decoding.** Issue #63: "La imagen se decodifica completa y el pipeline mantiene varias copias completas a la vez (rotar, remuestrear, convertir): ~60-240 MB por request." Proposal, verbatim: "Aplicar `Image.draft('RGB', (1600, 1600))` antes de cualquier otra operación cuando la fuente es JPEG, para que libjpeg decodifique a 1/2, 1/4 o 1/8 de escala. Baja el pico de trabajo de ~36 MB a ~2-3 MB por foto de 12 Mpx sin cambiar el resultado final (igual terminamos en 800 px). Separar los techos de píxeles por formato: JPEG puede aceptar fotos de celular modernas con `draft`, PNG/WebP no lo tienen y merecen un techo más bajo."
+- **S1.1 — Parent decision (L6): the draft target is aspect-preserving, long side 1600.** The literal `(1600, 1600)` from the issue is a *minimum per axis* for Pillow: with a 4000x3000 source it yields `scale = min(2, 1) = 1`, i.e. no reduction at all. Product code therefore computes the target from the source's own aspect ratio (long side 1600, short side proportional), which drafts 4000x3000 to 2000x1500. The required test keeps the 4000x3000 (12 Mpx) fixture and asserts a reduced-scale decode; the 800 px output geometry of S8 is unchanged.
+- **S2 — Bounded concurrency.** Issue #63, verbatim: "Un `BoundedSemaphore(2)` de proceso alrededor del bloque de procesamiento, con `acquire(timeout=...)`; si no hay lugar, responder 503 con mensaje claro en vez de morir por memoria." Message, verbatim: "El servidor está ocupado procesando fotos. Probá de nuevo en unos segundos."
+- **S3 — The sweep is the only owner of deletion.** Owner decision (this session, choosing between three options): "A — Barrido como único dueño (recomendada)". The upload request never deletes the previous file; `manage.py members_sweep_photos` collects unreferenced files under `media/socios/`, skips files modified in the last 10 minutes unless `--all`, supports `--dry-run`, and is hooked into `scripts/start_server.bat` **non-fatally** (a sweep failure warns and the server still starts). Consequence, recorded for #5 R14: "se borra después de guardar el nuevo" becomes "queda sin referencia y lo recolecta el barrido".
+- **S4 — Downloads never 500 during a replacement.** Issue #63, verbatim: "`FileResponse` abre el archivo de forma lazy; si el borrado ocurre en esa ventana, la descarga en curso termina en 500 en vez de un 404 limpio." Reproduce first; if the current code already holds (eager `open`, guarded delete), pin it with a regression test and record the finding as closed with evidence — do not invent a fix.
+- **S5 — One origin for the 5 MB ceiling.** Issue #63, verbatim: "El límite está declarado en la vista y en el módulo de procesamiento; hoy coinciden, mañana pueden no hacerlo." Verified in the current tree: `views.py:21,118` imports `MAX_UPLOAD_BYTES` from `apps.members.photos`; no duplicated literal in product code. Deliverable is a contract test, not a refactor.
+- **S6 — One log line per upload.** Issue #63, verbatim: "Member id, bytes de entrada, dimensiones de origen y destino, y duración; un `WARNING` si supera ~2 segundos." Logger `apps.members.photos`; a `LOGGING` entry in `backend/config/settings.py` makes that logger's INFO level reach the console.
+- **S7 — Out of scope.** Issue #63, verbatim: "El frontend (T11 de #5), cambiar la geometría de 800 px / calidad 80, cambiar el formato de almacenamiento o el esquema de nombres." Also verbatim: "Nada de Redis, Celery, workers en background ni almacenamiento externo."
+- **S8 — Accepted behaviour that must not change.** 800 px long side, JPEG quality 80, EXIF stripped after orientation, HEIC rejected with its current Spanish message, only JPEG/PNG/WebP accepted, output capped at 5 MB, storage path `socios/<uuid>.jpg`, photo served only to authenticated sessions, all user-visible copy in Spanish. The existing photo tests in `backend/apps/members/tests/test_photos.py` and `test_mensajes_es.py` must stay green without weakening.
+
+## Tasks
+
+- **T1** — Contract test pinning the single 5 MB origin (S5). Route: writer. Done, 8 new photo tests. Commit `7ba9592`.
+- **T2** — `draft()` for JPEG plus per-format pixel ceilings, with a test that fails if a large JPEG decodes at full scale, and before/after RSS measurement of a 12 Mpx JPEG recorded in the Log (S1). Route: writer. Done: `JPEG_DRAFT_LONG_SIDE`, `jpeg_draft_target`, `JPEG_MAX_PIXELS`. Commit `7ba9592`.
+- **T3** — `BoundedSemaphore(2)` with timed acquire plus the 503 message, and no file or row change when the cap is hit (S2). Route: writer.
+- **T4** — Stop deleting in the request; add `members_sweep_photos` (`--dry-run`, 10-minute grace, `--all`), hook it non-fatally into `scripts/start_server.bat`, document it in `docs/installation.md` (S3). Route: writer.
+- **T5** — Pin the download-during-replacement behaviour with a reproducing or confirming test (S4). Route: writer.
+- **T6** — One log line per upload plus the `LOGGING` entry (S6). Route: writer.
+- **T7** — Independent verification (Risk items 4 and 5) and feature-doc close (S1-S8). Route: verify.
+
+## Log
+
+- L1: "Explicame el plan para #63" — plan presented in detail and approved unit by unit before any code change.
+- L2: "Cual recomiendas y por qué?" — recommended the sweep as the single owner of deletion (Windows `PermissionError` on an open file makes the in-request delete a silent leak today; the sweep removes the read-then-delete race without locks and is deterministically testable; one place owns the deletion policy).
+- L3: Owner chose "A — Barrido como único dueño (recomendada)": the request no longer deletes, the sweep collects, and #5 R14 is rewritten to match.
+- L4 (evidence, verified in the tree): R3-004/single 5 MB origin is already satisfied — `backend/apps/members/views.py:21,118` imports `MAX_UPLOAD_BYTES` from `backend/apps/members/photos.py:19`. T1 delivers a regression test only.
+- L7 (evidence, T1+T2 delivered): RED `FAILED (failures=3, errors=2)` on the 8 new tests, then GREEN `Ran 8 tests`, `OK`; full suite `.venv/Scripts/python.exe manage.py test apps.members` -> `Ran 113 tests in 46.739s`, `OK`; `.venv/Scripts/python.exe -m ruff check .` -> `All checks passed!`; parent spot check `manage.py test apps.members.tests.test_photos` -> `Found 34 test(s). OK`, ruff clean. Memory of one 4000x3000 JPEG (quality 90) in a fresh process, RSS peak via ctypes `PeakWorkingSetSize`: no draft 159.4 MiB, draft 96.2 MiB, delta -63.2 MiB (~40%); the remaining peak is interpreter baseline. Draft disabled only inside the throwaway temp script (monkeypatch), nothing left in the repo.
+- L6 (evidence, T2 handoff): Pillow 13.0.0 `JpegImagePlugin.JpegImageFile.draft` computes `scale = min(width // target_width, height // target_height)`, so the issue's literal `draft('RGB', (1600, 1600))` leaves a 4000x3000 JPEG at 4000x3000 (`scale = min(2, 1) = 1`), while an aspect-preserving `(1600, 1200)` gives 2000x1500. S1.1 records the corrected target.
+- L5 (evidence): `backend/apps/members/` has no `management/commands` directory yet; T4 creates it. `scripts/start_server.bat` runs `collectstatic` before `waitress` and does not run migrations.
