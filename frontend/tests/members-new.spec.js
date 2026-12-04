@@ -35,15 +35,15 @@ const VALID = {
 }
 
 const INPUTS = {
-  first_name: '#socios-nombre',
-  last_name: '#socios-apellidos',
-  document_number: '#socios-numdoc',
-  birth_date: '#socios-fnac',
-  phone: '#socios-tel',
-  email: '#socios-correo',
-  emergency_contact_first_name: '#socios-em-nombres',
-  emergency_contact_last_name: '#socios-em-apellidos',
-  emergency_contact_phone: '#socios-em-tel',
+  first_name: '#members-first-name',
+  last_name: '#members-last-name',
+  document_number: '#members-document-number',
+  birth_date: '#members-birth-date',
+  phone: '#members-phone',
+  email: '#members-email',
+  emergency_contact_first_name: '#members-emergency-contact-first-name',
+  emergency_contact_last_name: '#members-emergency-contact-last-name',
+  emergency_contact_phone: '#members-emergency-contact-phone',
 }
 
 function createdMember(overrides = {}) {
@@ -177,17 +177,17 @@ test('S8/S16/S19 · backend field errors land beside their own field and typed v
   await fillForm(page)
   await page.getByRole('button', { name: 'Guardar socio' }).click()
 
-  const docError = page.locator('#socios-numdoc-error')
-  const dateError = page.locator('#socios-fnac-error')
+  const docError = page.locator('#members-document-number-error')
+  const dateError = page.locator('#members-birth-date-error')
   await expect(docError).toHaveText(
     'Ya existe un socio con este tipo y número de documento.',
   )
   await expect(dateError).toHaveText('El socio debe tener al menos 18 años.')
   await expect(page.getByRole('alert')).toHaveCount(2)
-  expect(await page.locator('#socios-numdoc').getAttribute('aria-describedby')).toBe(
-    'socios-numdoc-error',
+  expect(await page.locator('#members-document-number').getAttribute('aria-describedby')).toBe(
+    'members-document-number-error',
   )
-  expect(await page.locator('#socios-fnac').getAttribute('aria-invalid')).toBe('true')
+  expect(await page.locator('#members-birth-date').getAttribute('aria-invalid')).toBe('true')
   expect(await docError.evaluate((node) => getComputedStyle(node).color)).toBe(
     'rgb(255, 122, 110)',
   )
@@ -226,8 +226,8 @@ test('S16 · a duplicate-phone warning is a visible non-blocking notice, not a f
     page.getByRole('status').filter({ hasText: 'Socio creado' }),
   ).toContainText('Socio creado')
   await expect(page.getByRole('alert')).toHaveCount(0)
-  expect(await page.locator('#socios-tel').getAttribute('aria-invalid')).toBe(null)
-  expect(await page.locator('#socios-tel').getAttribute('aria-describedby')).toBe(null)
+  expect(await page.locator('#members-phone').getAttribute('aria-invalid')).toBe(null)
+  expect(await page.locator('#members-phone').getAttribute('aria-describedby')).toBe(null)
   await expect(page).toHaveURL(/\/socios\/nuevo$/)
   expect(posted).toHaveLength(1)
 })
@@ -309,10 +309,10 @@ test('S8-S19 · required guidance appears before any request is made', async ({ 
 
   await page.getByRole('button', { name: 'Guardar socio' }).click()
 
-  await expect(page.locator('#socios-nombre-error')).toContainText('obligatorio')
-  await expect(page.locator('#socios-numdoc-error')).toContainText('obligatorio')
-  await expect(page.locator('#socios-em-parentesco-error')).toContainText('obligatorio')
-  expect(await page.locator('#socios-correo').getAttribute('aria-invalid')).toBe(null)
+  await expect(page.locator('#members-first-name-error')).toContainText('obligatorio')
+  await expect(page.locator('#members-document-number-error')).toContainText('obligatorio')
+  await expect(page.locator('#members-emergency-contact-relationship-error')).toContainText('obligatorio')
+  expect(await page.locator('#members-email').getAttribute('aria-invalid')).toBe(null)
   expect(posted).toEqual([])
 })
 

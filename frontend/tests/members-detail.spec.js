@@ -267,7 +267,7 @@ test('S21 · a present photo renders from the endpoint and a replacement is a mu
   await expect(image).toBeVisible()
   expect(await image.evaluate((element) => element.naturalWidth)).toBeGreaterThan(0)
 
-  await page.locator('#socios-detalle-foto').setInputFiles({
+  await page.locator('#member-detail-photo').setInputFiles({
     name: 'nuevo-retrato.png',
     mimeType: 'image/png',
     buffer: PNG,
@@ -297,7 +297,7 @@ test('S21 · a failed upload says what failed and leaves the ficha intact', asyn
   )
 
   await openDetail(page)
-  await page.locator('#socios-detalle-foto').setInputFiles({
+  await page.locator('#member-detail-photo').setInputFiles({
     name: 'mal.heic',
     mimeType: 'image/heic',
     buffer: Buffer.from('no es una imagen'),
@@ -328,7 +328,7 @@ test('S14/S23 · admin edits the document; recepción sees both document fields 
 
     await openDetail(page)
     await startEdit(page)
-    const number = page.locator('#socios-detalle-docnum')
+    const number = page.locator('#member-detail-document-number')
 
     if (role === 'admin') {
       await expect(number).toBeEditable()
@@ -344,7 +344,7 @@ test('S14/S23 · admin edits the document; recepción sees both document fields 
       ).toHaveCount(0)
       const colour = await number.evaluate((node) => getComputedStyle(node).color)
       expect(colour).toBe('rgb(198, 203, 212)')
-      await page.locator('#socios-detalle-tel').fill('3001112233')
+      await page.locator('#member-detail-phone').fill('3001112233')
     }
 
     await page.getByRole('button', { name: 'Guardar cambios' }).click()
@@ -379,18 +379,18 @@ test('S23 · a backend 403 is shown on the document fields, never as a generic f
 
   await openDetail(page)
   await startEdit(page)
-  await page.locator('#socios-detalle-tel').fill('3001112233')
+  await page.locator('#member-detail-phone').fill('3001112233')
   await page.getByRole('button', { name: 'Guardar cambios' }).click()
 
-  const numberError = page.locator('#socios-detalle-docnum-error')
-  const typeError = page.locator('#socios-detalle-tipodoc-error')
+  const numberError = page.locator('#member-detail-document-number-error')
+  const typeError = page.locator('#member-detail-document-type-error')
   await expect(numberError).toHaveText('Solo un administrador puede cambiar el número de documento.')
   await expect(typeError).toHaveText('Solo un administrador puede cambiar el tipo de documento.')
-  expect(await page.locator('#socios-detalle-docnum').getAttribute('aria-invalid')).toBe('true')
-  expect(await page.locator('#socios-detalle-tipodoc-ro').getAttribute('aria-invalid')).toBe('true')
+  expect(await page.locator('#member-detail-document-number').getAttribute('aria-invalid')).toBe('true')
+  expect(await page.locator('#member-detail-document-type').getAttribute('aria-invalid')).toBe('true')
   await expect(page.getByRole('alert')).toHaveCount(2)
   await expect(page.getByRole('button', { name: 'Guardar cambios' })).toBeVisible()
-  await expect(page.locator('#socios-detalle-tel')).toHaveValue('3001112233')
+  await expect(page.locator('#member-detail-phone')).toHaveValue('3001112233')
   expect(patches).toHaveLength(1)
 })
 
@@ -510,18 +510,18 @@ test('S8-S19 · a failed field save keeps the typed values and shows the error o
 
   await openDetail(page)
   await startEdit(page)
-  await page.locator('#socios-detalle-tel').fill('3001112233')
-  await page.locator('#socios-detalle-nombre').fill('Juana Corregida')
+  await page.locator('#member-detail-phone').fill('3001112233')
+  await page.locator('#member-detail-first-name').fill('Juana Corregida')
   await page.getByRole('button', { name: 'Guardar cambios' }).click()
 
-  const error = page.locator('#socios-detalle-tel-error')
+  const error = page.locator('#member-detail-phone-error')
   await expect(error).toHaveText('Número de teléfono inválido.')
-  expect(await page.locator('#socios-detalle-tel').getAttribute('aria-invalid')).toBe('true')
-  expect(await page.locator('#socios-detalle-tel').getAttribute('aria-describedby')).toBe(
-    'socios-detalle-tel-error',
+  expect(await page.locator('#member-detail-phone').getAttribute('aria-invalid')).toBe('true')
+  expect(await page.locator('#member-detail-phone').getAttribute('aria-describedby')).toBe(
+    'member-detail-phone-error',
   )
-  await expect(page.locator('#socios-detalle-tel')).toHaveValue('3001112233')
-  await expect(page.locator('#socios-detalle-nombre')).toHaveValue('Juana Corregida')
+  await expect(page.locator('#member-detail-phone')).toHaveValue('3001112233')
+  await expect(page.locator('#member-detail-first-name')).toHaveValue('Juana Corregida')
   await expect(page.getByRole('status')).toHaveCount(0)
   await expect(page.getByRole('button', { name: 'Guardar cambios' })).toBeVisible()
   expect(patches).toHaveLength(1)

@@ -170,7 +170,7 @@ export default function Members() {
       <div className="flex flex-wrap items-start gap-stack border-b border-line bg-bg px-stack py-stack md:px-section">
         <div className="min-w-[240px] max-w-[420px] flex-1 basis-full md:basis-[340px]">
           <Field
-            id="socios-q"
+            id="members-q"
             label="Buscar socios"
             type="search"
             placeholder="Nombre, apellidos o documento"

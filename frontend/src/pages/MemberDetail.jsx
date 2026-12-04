@@ -30,17 +30,17 @@ const FORM_KEYS = [
 ]
 
 const IDS = {
-  document_number: 'socios-detalle-docnum',
-  document_type: 'socios-detalle-tipodoc-ro',
-  first_name: 'socios-detalle-nombre',
-  last_name: 'socios-detalle-apellidos',
-  birth_date: 'socios-detalle-fnac',
-  phone: 'socios-detalle-tel',
-  email: 'socios-detalle-correo',
-  emergency_contact_first_name: 'socios-detalle-em-nombres',
-  emergency_contact_last_name: 'socios-detalle-em-apellidos',
-  emergency_contact_phone: 'socios-detalle-em-tel',
-  emergency_contact_relationship: 'socios-detalle-em-parentesco',
+  document_number: 'member-detail-document-number',
+  document_type: 'member-detail-document-type',
+  first_name: 'member-detail-first-name',
+  last_name: 'member-detail-last-name',
+  birth_date: 'member-detail-birth-date',
+  phone: 'member-detail-phone',
+  email: 'member-detail-email',
+  emergency_contact_first_name: 'member-detail-emergency-contact-first-name',
+  emergency_contact_last_name: 'member-detail-emergency-contact-last-name',
+  emergency_contact_phone: 'member-detail-emergency-contact-phone',
+  emergency_contact_relationship: 'member-detail-emergency-contact-relationship',
 }
 
 // A 403 from S23 is a field error: it must never become a generic failure at
@@ -128,22 +128,22 @@ function DeactivateModal({ name, cancelRef, busy, error, onCancel, onConfirm }) 
       <div
         role="dialog"
         aria-modal="true"
-        aria-labelledby="socio-baja-titulo"
-        aria-describedby="socio-baja-copia"
+        aria-labelledby="member-deactivate-title"
+        aria-describedby="member-deactivate-copy"
         className="w-[min(420px,calc(100%_-_var(--spacing-section)))] rounded-panel border border-line-strong bg-panel p-group"
       >
         <h2
-          id="socio-baja-titulo"
+          id="member-deactivate-title"
           className="mb-stack font-display text-head font-semibold text-text"
         >
           ¿Dar de baja a {name}?
         </h2>
-        <p id="socio-baja-copia" className="mb-group text-body text-text-2">
+        <p id="member-deactivate-copy" className="mb-group text-body text-text-2">
           El socio pasa a inactivo y sigue apareciendo en el listado con su estado.
           La foto y sus datos se conservan.
         </p>
         {error && (
-          <FieldError id="socio-baja-error" messages={error} className="mb-group" />
+          <FieldError id="member-deactivate-error" messages={error} className="mb-group" />
         )}
         <div className="flex flex-wrap justify-end gap-stack">
           <button ref={cancelRef} type="button" onClick={onCancel} className={ghostButton}>
@@ -291,7 +291,7 @@ export default function MemberDetail() {
       invalid: Boolean(messages),
       // The document type has two presentations (segmented for admin, read-only
       // for recepción); one error id serves both.
-      errorId: key === 'document_type' ? 'socios-detalle-tipodoc-error' : `${IDS[key]}-error`,
+      errorId: key === 'document_type' ? 'member-detail-document-type-error' : `${IDS[key]}-error`,
       error: messages,
     }
   }
@@ -445,10 +445,10 @@ export default function MemberDetail() {
       )}
 
       <section
-        aria-labelledby="socios-detalle-foto-t"
+        aria-labelledby="member-detail-photo-title"
         className="mt-group rounded-panel border border-line-strong bg-panel p-stack md:p-group"
       >
-        <h2 id="socios-detalle-foto-t" className={blockTitle}>
+        <h2 id="member-detail-photo-title" className={blockTitle}>
           Foto del socio
         </h2>
         <p className={blockSub}>La cara, nunca el documento de identidad</p>
@@ -480,7 +480,7 @@ export default function MemberDetail() {
             {canWrite && (
               <>
                 <input
-                  id="socios-detalle-foto"
+                  id="member-detail-photo"
                   type="file"
                   accept="image/jpeg,image/png,image/webp"
                   disabled={uploading}
@@ -488,7 +488,7 @@ export default function MemberDetail() {
                   className="sr-only"
                 />
                 <label
-                  htmlFor="socios-detalle-foto"
+                  htmlFor="member-detail-photo"
                   className={`${ghostButton} mt-tight cursor-pointer`}
                 >
                   {uploading ? 'Subiendo…' : 'Reemplazar foto'}
@@ -498,15 +498,15 @@ export default function MemberDetail() {
           </div>
         </div>
         {photoError && (
-          <FieldError id="socios-detalle-foto-error" messages={photoError} className="mt-stack" />
+          <FieldError id="member-detail-photo-error" messages={photoError} className="mt-stack" />
         )}
       </section>
 
       <section
-        aria-labelledby="socios-detalle-ficha-t"
+        aria-labelledby="member-detail-record-title"
         className="mt-group rounded-panel border border-line-strong bg-panel p-stack md:p-group"
       >
-        <h2 id="socios-detalle-ficha-t" className={blockTitle}>
+        <h2 id="member-detail-record-title" className={blockTitle}>
           Ficha del socio
         </h2>
         <p className={blockSub}>Lo que los tres roles ven al abrir el registro.</p>
@@ -584,7 +584,7 @@ export default function MemberDetail() {
                   autoComplete="off"
                   readOnly={!canEditDocument}
                   aria-readonly={canEditDocument ? undefined : 'true'}
-                  describedBy={canEditDocument ? undefined : 'socios-detalle-doc-expl'}
+                  describedBy={canEditDocument ? undefined : 'member-detail-document-hint'}
                   suffix={canEditDocument ? undefined : lockIcon()}
                   value={form.document_number}
                   onChange={edit('document_number')}
@@ -593,14 +593,14 @@ export default function MemberDetail() {
               </div>
 
               <div>
-                <span id="socios-detalle-tipodoc-l" className={groupLabel}>
+                <span id="member-detail-document-type-label" className={groupLabel}>
                   Tipo de documento
                 </span>
                 {canEditDocument ? (
                   <>
                     <div
                       role="group"
-                      aria-labelledby="socios-detalle-tipodoc-l"
+                      aria-labelledby="member-detail-document-type-label"
                       aria-invalid={docTypeError.invalid || undefined}
                       aria-describedby={
                         docTypeError.invalid ? docTypeError.errorId : undefined
@@ -643,7 +643,7 @@ export default function MemberDetail() {
                       autoComplete="off"
                       readOnly
                       aria-readonly="true"
-                      describedBy="socios-detalle-doc-expl"
+                      describedBy="member-detail-document-hint"
                       suffix={lockIcon()}
                       value={form.document_type}
                       onChange={() => {}}
@@ -652,7 +652,7 @@ export default function MemberDetail() {
                   </div>
                 )}
                 {!canEditDocument && (
-                  <p id="socios-detalle-doc-expl" className={hint}>
+                  <p id="member-detail-document-hint" className={hint}>
                     El documento lo edita un administrador; tu rol lo ve, pero no lo
                     modifica.
                   </p>
@@ -715,7 +715,7 @@ export default function MemberDetail() {
             </div>
 
             <fieldset
-              aria-labelledby="socios-detalle-emerg-t"
+              aria-labelledby="member-detail-emergency-title"
               className="m-0 mt-group rounded-control bg-panel-2 p-stack md:p-group"
             >
               <legend className="px-tight text-label font-semibold tracking-[0.08em] text-muted uppercase">
@@ -773,7 +773,7 @@ export default function MemberDetail() {
             </fieldset>
 
             {saveError && (
-              <FieldError id="socios-detalle-save-error" messages={saveError} className="mt-stack" />
+              <FieldError id="member-detail-save-error" messages={saveError} className="mt-stack" />
             )}
 
             <div className="mt-group flex flex-wrap items-center gap-stack">

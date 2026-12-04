@@ -138,28 +138,28 @@ export default function Profile() {
         </h2>
 
         <Field
-          id="perfil-current"
+          id="profile-current"
           label="Contraseña actual"
           value={currentPassword}
           onChange={edit('current_password', setCurrentPassword)}
           autoComplete="current-password"
           required
           invalid={currentInvalid}
-          errorId="perfil-current-error"
+          errorId="profile-current-error"
           error={fieldErrors?.current_password}
           revealed={showCurrent}
           onToggleReveal={() => setShowCurrent((shown) => !shown)}
         />
 
         <Field
-          id="perfil-new"
+          id="profile-new"
           label="Nueva contraseña"
           value={newPassword}
           onChange={edit('new_password', setNewPassword)}
           autoComplete="new-password"
           required
           invalid={newInvalid}
-          errorId="perfil-new-error"
+          errorId="profile-new-error"
           error={fieldErrors?.new_password}
           revealed={showNew}
           onToggleReveal={() => setShowNew((shown) => !shown)}
