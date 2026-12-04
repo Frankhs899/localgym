@@ -21,6 +21,7 @@ from apps.members.photos import (
     MAX_UPLOAD_BYTES,
     PHOTO_REQUIRED_MESSAGE,
     UPLOAD_TOO_LARGE_MESSAGE,
+    PhotoBusyError,
     PhotoError,
     process_photo,
     replace_member_photo,
@@ -119,6 +120,12 @@ class MemberViewSet(viewsets.ModelViewSet):
             raise ValidationError({'photo': [UPLOAD_TOO_LARGE_MESSAGE]})
         try:
             encoded = process_photo(upload.read())
+        except PhotoBusyError as exc:
+            # S2: keep the keyed photo error shape the SPA parses, with a
+            # different status because no slot became available in time.
+            error = ValidationError({'photo': [str(exc)]})
+            error.status_code = status.HTTP_503_SERVICE_UNAVAILABLE
+            raise error from exc
         except PhotoError as exc:
             raise ValidationError({'photo': [str(exc)]}) from exc
 

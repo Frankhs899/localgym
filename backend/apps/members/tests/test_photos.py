@@ -34,6 +34,7 @@ UNSUPPORTED_MESSAGE = (
 )
 TOO_LARGE_OUTPUT_MESSAGE = 'La foto procesada no puede superar 5 MB.'
 BOMB_MESSAGE = 'La foto tiene dimensiones demasiado grandes para procesarla.'
+BUSY_MESSAGE = 'El servidor está ocupado procesando fotos. Probá de nuevo en unos segundos.'
 
 
 def bomb_header_bytes(width=15000, height=15000):
@@ -400,6 +401,128 @@ class PhotoUploadTests(PhotoApiTestCase):
         self.assertEqual(response.status_code, 400)
         self.assertIn('photo', response.json())
         self.assertEqual(self.media_files(), [])
+
+
+class PhotoConcurrencyTests(PhotoApiTestCase):
+    def test_s2_busy_processing_raises_the_dedicated_error(self):
+        import threading
+        from unittest.mock import patch
+
+        from apps.members import photos
+
+        self.assertEqual(photos.PROCESSING_WAIT_SECONDS, 10)
+        with patch.object(photos, 'PROCESSING_SLOTS', threading.BoundedSemaphore(0)), patch.object(
+            photos, 'PROCESSING_WAIT_SECONDS', 0.01
+        ):
+            with self.assertRaises(photos.PhotoBusyError) as raised:
+                photos.process_photo(image_bytes(size=(120, 100)))
+
+        self.assertEqual(str(raised.exception), BUSY_MESSAGE)
+
+    def test_s2_cap_hit_is_a_503_field_error_with_no_file_or_row_change(self):
+        import threading
+        from unittest.mock import patch
+
+        from apps.members import photos
+
+        first = self.upload(image_bytes(size=(200, 100)), name='first.png')
+        self.assertEqual(first.status_code, 200)
+        stored_image(self.member)
+        previous_name = self.member.photo.name
+        before = self.snapshot()
+        before_files = [path for path in self.media_files() if path.is_file()]
+
+        with patch.object(photos, 'PROCESSING_SLOTS', threading.BoundedSemaphore(0)), patch.object(
+            photos, 'PROCESSING_WAIT_SECONDS', 0.01
+        ):
+            response = self.upload(image_bytes(size=(120, 100)), name='second.png')
+
+        self.assertEqual(response.status_code, 503)
+        self.assertEqual(response.json(), {'photo': [BUSY_MESSAGE]})
+        self.assertIn(BUSY_MESSAGE.encode('utf-8'), response.content)
+        self.assertEqual(response.json()['photo'], [BUSY_MESSAGE])
+        self.assertEqual(self.snapshot(), before)
+        self.member.refresh_from_db()
+        self.assertEqual(self.member.photo.name, previous_name)
+        self.assertEqual([path for path in self.media_files() if path.is_file()], before_files)
+
+    def test_s2_processing_slot_is_released_after_success_and_photo_error(self):
+        from apps.members import photos
+
+        def assert_two_slots_available():
+            acquired = []
+            try:
+                for _ in range(2):
+                    acquired.append(photos.PROCESSING_SLOTS.acquire(blocking=False))
+                self.assertTrue(all(acquired))
+                self.assertFalse(photos.PROCESSING_SLOTS.acquire(blocking=False))
+            finally:
+                for _ in acquired:
+                    photos.PROCESSING_SLOTS.release()
+
+        self.assertEqual(photos.PROCESSING_SLOTS._initial_value, 2)
+        assert_two_slots_available()
+
+        accepted = self.upload(image_bytes(size=(120, 100)))
+        self.assertEqual(accepted.status_code, 200)
+        assert_two_slots_available()
+
+        rejected = self.upload(b'not an image at all', name='fake.png')
+        self.assertEqual(rejected.status_code, 400)
+        self.assertEqual(rejected.json(), {'photo': [UNSUPPORTED_MESSAGE]})
+        assert_two_slots_available()
+
+    def test_s2_real_semaphore_caps_overlapping_processing_at_two(self):
+        import threading
+        from unittest.mock import patch
+
+        from apps.members import photos
+
+        raw = image_bytes('PNG', size=(64, 64))
+        real_exif_transpose = photos.ImageOps.exif_transpose
+        guard = threading.Lock()
+        active = {'now': 0, 'max': 0}
+        pair_inside = threading.Barrier(2, timeout=5)
+        release = threading.Event()
+        two_observed = threading.Event()
+
+        def instrumented(image):
+            with guard:
+                active['now'] += 1
+                active['max'] = max(active['max'], active['now'])
+                if active['now'] >= 2:
+                    two_observed.set()
+            try:
+                pair_inside.wait(timeout=5)
+                release.wait(timeout=5)
+            finally:
+                with guard:
+                    active['now'] -= 1
+            return real_exif_transpose(image)
+
+        results = []
+
+        def worker():
+            try:
+                results.append(photos.process_photo(raw))
+            except Exception as exc:  # asserted on the main thread, not in a worker
+                results.append(exc)
+
+        with patch.object(photos.ImageOps, 'exif_transpose', side_effect=instrumented):
+            threads = [threading.Thread(target=worker) for _ in range(4)]
+            for thread in threads:
+                thread.start()
+            try:
+                self.assertTrue(two_observed.wait(timeout=5))
+            finally:
+                release.set()
+            for thread in threads:
+                thread.join(timeout=10)
+
+        self.assertEqual([thread for thread in threads if thread.is_alive()], [])
+        self.assertEqual(len(results), 4)
+        self.assertTrue(all(isinstance(result, bytes) for result in results), results)
+        self.assertEqual(active['max'], 2)
 
 
 class PhotoReplacementTests(PhotoApiTestCase):

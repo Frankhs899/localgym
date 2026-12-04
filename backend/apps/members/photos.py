@@ -8,6 +8,7 @@ reach storage; the previous file is deleted after the new one is stored.
 
 import warnings
 from io import BytesIO
+from threading import BoundedSemaphore
 
 from django.core.files.base import ContentFile
 from django.core.files.storage import default_storage
@@ -25,6 +26,10 @@ JPEG_DRAFT_LONG_SIDE = 1600
 JPEG_QUALITY = 80
 ALLOWED_FORMATS = frozenset({'JPEG', 'PNG', 'WEBP'})
 METADATA_INFO_KEYS = ('exif', 'Raw profile type exif', 'xmp', 'XML:com.adobe.xmp')
+# A single waitress process serves uploads: cap the memory-heavy decode/resize
+# work instead of letting simultaneous requests exhaust RAM (S2).
+PROCESSING_SLOTS = BoundedSemaphore(2)
+PROCESSING_WAIT_SECONDS = 10
 
 UPLOAD_TOO_LARGE_MESSAGE = 'La foto no puede superar 5 MB.'
 OUTPUT_TOO_LARGE_MESSAGE = 'La foto procesada no puede superar 5 MB.'
@@ -36,10 +41,15 @@ UNSUPPORTED_FORMAT_MESSAGE = (
 )
 DECOMPRESSION_BOMB_MESSAGE = 'La foto tiene dimensiones demasiado grandes para procesarla.'
 PHOTO_REQUIRED_MESSAGE = 'Este campo es requerido.'
+PHOTO_BUSY_MESSAGE = 'El servidor está ocupado procesando fotos. Probá de nuevo en unos segundos.'
 
 
 class PhotoError(Exception):
     """A rejected photo: the view turns it into a keyed serializer error."""
+
+
+class PhotoBusyError(Exception):
+    """No processing slot became available before the wait expired (S2)."""
 
 
 def jpeg_draft_target(size):
@@ -51,10 +61,12 @@ def jpeg_draft_target(size):
 
 
 def process_photo(raw):
-    """Return processed JPEG bytes, or raise PhotoError with a public message."""
+    """Return processed JPEG bytes, or raise a public PhotoError/BusyError."""
     if len(raw) > MAX_UPLOAD_BYTES:
         raise PhotoError(UPLOAD_TOO_LARGE_MESSAGE)
 
+    if not PROCESSING_SLOTS.acquire(timeout=PROCESSING_WAIT_SECONDS):
+        raise PhotoBusyError(PHOTO_BUSY_MESSAGE)
     try:
         with warnings.catch_warnings():
             warnings.simplefilter('error', Image.DecompressionBombWarning)
@@ -82,6 +94,10 @@ def process_photo(raw):
                 output = BytesIO()
                 encoded_image.save(output, format='JPEG', quality=JPEG_QUALITY)
             encoded = output.getvalue()
+
+        if len(encoded) > MAX_OUTPUT_BYTES:
+            raise PhotoError(OUTPUT_TOO_LARGE_MESSAGE)
+        return encoded
     except PhotoError:
         raise
     except (Image.DecompressionBombError, Image.DecompressionBombWarning) as exc:
@@ -92,10 +108,8 @@ def process_photo(raw):
         # Pillow plugins signal malformed input with many different exception
         # types; none of them may escape as a 500 (S21).
         raise PhotoError(UNSUPPORTED_FORMAT_MESSAGE) from exc
-
-    if len(encoded) > MAX_OUTPUT_BYTES:
-        raise PhotoError(OUTPUT_TOO_LARGE_MESSAGE)
-    return encoded
+    finally:
+        PROCESSING_SLOTS.release()
 
 
 def replace_member_photo(member, encoded, actor):
