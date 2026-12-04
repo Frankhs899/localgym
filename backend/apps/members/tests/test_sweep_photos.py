@@ -11,6 +11,7 @@ import subprocess
 import sys
 import tempfile
 import time
+import unittest
 from pathlib import Path
 from unittest.mock import patch
 
@@ -218,6 +219,8 @@ call_command('members_sweep_photos', all=True)
         self.assertIn('Archivos revisados: 1, eliminados: 0, conservados: 1.', child_output[0])
 
     def test_s1_a_mark_from_a_dead_uploader_is_reclaimed_by_the_sweep(self):
+        from apps.members import photos
+
         stale = self.write_photo('stale.jpg')
         marker = (
             Path(self.media_temp.name)
@@ -227,12 +230,31 @@ call_command('members_sweep_photos', all=True)
         marker.parent.mkdir(parents=True, exist_ok=True)
         marker.write_text('2000000000', encoding='ascii')
 
-        output = self.sweep(all=True)
+        with patch.object(photos, 'pid_is_alive', return_value=False):
+            output = self.sweep(all=True)
 
         self.assertFalse(stale.exists())
         self.assertFalse(marker.exists())
         self.assertIn('Eliminado: socios/stale.jpg', output)
         self.assertIn('Archivos revisados: 1, eliminados: 1, conservados: 0.', output)
+
+    def test_s1_an_old_mark_is_reclaimed_even_with_a_live_pid(self):
+        aged = self.write_photo('aged.jpg')
+        marker = (
+            Path(self.media_temp.name)
+            / '.photo-uploads'
+            / f'{PHOTO_DIRECTORY}/aged.jpg.uploading'
+        )
+        marker.parent.mkdir(parents=True, exist_ok=True)
+        marker.write_text(str(os.getpid()), encoding='ascii')
+        when = time.time() - 16 * 60
+        os.utime(marker, (when, when))
+
+        output = self.sweep(all=True)
+
+        self.assertFalse(aged.exists())
+        self.assertFalse(marker.exists())
+        self.assertIn('Eliminado: socios/aged.jpg', output)
 
     def test_s1_each_file_is_decided_against_the_current_reference_state(self):
         first = self.write_photo('a_first.jpg')
@@ -261,7 +283,10 @@ call_command('members_sweep_photos', all=True)
         output = self.sweep()
 
         lines = output.splitlines()
-        self.assertEqual(lines[0], 'Revisando fotos en socios, referenciadas: 1.')
+        self.assertEqual(
+            lines[0],
+            f'Revisando fotos en {self.photo_dir}, referenciadas: 1.',
+        )
         self.assertIn('Eliminado: socios/orphan.jpg', lines)
         self.assertEqual(lines[-1], 'Archivos revisados: 2, eliminados: 1, conservados: 1.')
 
@@ -272,6 +297,16 @@ call_command('members_sweep_photos', all=True)
             f'Carpeta de fotos no encontrada: {missing / PHOTO_DIRECTORY}.',
             'Archivos revisados: 0, eliminados: 0, conservados: 0.',
         ])
+
+    @unittest.skipUnless(os.name == 'nt', 'solo Windows: OpenProcess')
+    def test_s1_an_unopenable_windows_handle_is_treated_as_alive(self):
+        from apps.members import photos
+
+        with patch('ctypes.WinDLL') as win_dll:
+            kernel32 = win_dll.return_value
+            kernel32.OpenProcess.return_value = 0
+            self.assertTrue(photos.pid_is_alive(os.getpid()))
+            kernel32.GetExitCodeProcess.assert_not_called()
 
     def test_s2_a_file_vanishing_before_stat_does_not_abort_the_sweep(self):
         vanished = self.write_photo('vanished.jpg')

@@ -179,7 +179,10 @@ def pid_is_alive(pid):
         # PROCESS_QUERY_LIMITED_INFORMATION: no termination right is requested.
         handle = kernel32.OpenProcess(0x1000, False, pid)
         if not handle:
-            return False
+            # An unopenable handle (e.g. a lower-integrity sweep) must not be
+            # read as death: a live mark may still be protecting a file. The
+            # age cap bounds this conservative keep (S1).
+            return True
         try:
             exit_code = wintypes.DWORD()
             ok = kernel32.GetExitCodeProcess(handle, ctypes.byref(exit_code))

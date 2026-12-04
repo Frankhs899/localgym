@@ -38,7 +38,7 @@ class Command(BaseCommand):
 
         referenced_count = Member.objects.exclude(photo='').count()
         self.stdout.write(
-            f'Revisando fotos en {PHOTO_DIRECTORY.as_posix()}, '
+            f'Revisando fotos en {photo_dir}, '
             f'referenciadas: {referenced_count}.'
         )
 
