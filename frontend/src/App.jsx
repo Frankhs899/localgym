@@ -4,12 +4,12 @@ import { useAuth } from './auth-context.js'
 import Shell from './components/Shell.jsx'
 import Home from './pages/Home.jsx'
 import Login from './pages/Login.jsx'
-import Perfil from './pages/Perfil.jsx'
+import Profile from './pages/Profile.jsx'
 import Section from './pages/Section.jsx'
-import SinPermiso from './pages/SinPermiso.jsx'
-import Socios from './pages/Socios.jsx'
-import SociosAlta from './pages/SociosAlta.jsx'
-import SocioDetalle from './pages/SocioDetalle.jsx'
+import Forbidden from './pages/Forbidden.jsx'
+import Members from './pages/Members.jsx'
+import MemberNew from './pages/MemberNew.jsx'
+import MemberDetail from './pages/MemberDetail.jsx'
 import { ALL_ROLES, SECTIONS, SOCIOS_WRITE_ROLES } from './sections.js'
 
 // Cold-boot placeholder, painted on the system's canvas: it is the first thing the
@@ -55,7 +55,7 @@ function RequireRoles({ roles, children }) {
   }
   // S10: roles without permission for the route see the "Sin permiso" screen.
   if (!roles.includes(user.role)) {
-    return <SinPermiso />
+    return <Forbidden />
   }
   return children
 }
@@ -74,7 +74,7 @@ export default function App() {
               path="/socios/nuevo"
               element={
                 <RequireRoles roles={SOCIOS_WRITE_ROLES}>
-                  <SociosAlta />
+                  <MemberNew />
                 </RequireRoles>
               }
             />
@@ -84,7 +84,7 @@ export default function App() {
               path="/socios/:pk"
               element={
                 <RequireRoles roles={ALL_ROLES}>
-                  <SocioDetalle />
+                  <MemberDetail />
                 </RequireRoles>
               }
             />
@@ -95,7 +95,7 @@ export default function App() {
                 element={
                   <RequireRoles roles={section.roles}>
                     {section.path === '/socios' ? (
-                      <Socios />
+                      <Members />
                     ) : (
                       <Section section={section} />
                     )}
@@ -103,7 +103,7 @@ export default function App() {
                 }
               />
             ))}
-            <Route path="/perfil" element={<Perfil />} />
+            <Route path="/perfil" element={<Profile />} />
           </Route>
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>

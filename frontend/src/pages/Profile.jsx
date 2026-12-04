@@ -1,9 +1,9 @@
 import { useState } from 'react'
 import PageShell from '../components/PageShell.jsx'
 import { useAuth } from '../auth-context.js'
-import { Field } from '../components/field.jsx'
+import { Field } from '../components/Field.jsx'
 
-// The field control itself lives in `components/field.jsx` (S2): this screen used
+// The field control itself lives in `components/Field.jsx` (S2): this screen used
 // to carry a byte-identical copy, so a change to either could drift silently.
 // Only the definition rows and the role chip below are this screen's own.
 
@@ -27,7 +27,7 @@ const defValue = 'min-w-0 text-body text-text'
 const roleChip =
   'inline-flex items-center rounded-pill border border-off-line bg-off-bg px-inset py-tight text-meta font-semibold text-off-text'
 
-export default function Perfil() {
+export default function Profile() {
   const { user, changePassword } = useAuth()
   const [currentPassword, setCurrentPassword] = useState('')
   const [newPassword, setNewPassword] = useState('')
@@ -47,7 +47,7 @@ export default function Perfil() {
   // `aria-invalid`/`aria-describedby` wiring and its node all go together — they
   // are three readings of one key — while the other field keeps its own. The
   // form-level `error` node and the success line are different state and are not
-  // touched here. It lives on the screen and not in `components/field.jsx`
+  // touched here. It lives on the screen and not in `components/Field.jsx`
   // because the keyed state is this screen's: the module renders from a flag (S2).
   function edit(field, setValue) {
     return (event) => {

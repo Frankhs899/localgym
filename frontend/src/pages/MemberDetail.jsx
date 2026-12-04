@@ -5,7 +5,7 @@ import { api } from '../api.js'
 import { useAuth } from '../auth-context.js'
 import PageShell from '../components/PageShell.jsx'
 import StateBadge from '../components/StateBadge.jsx'
-import { Field, FieldError } from '../components/field.jsx'
+import { Field, FieldError } from '../components/Field.jsx'
 import { SOCIOS_WRITE_ROLES } from '../sections.js'
 
 // T11 · detalle y baja (S1, S4, S12, S14, S15, S21, S23-S25, S27). The ficha
@@ -164,7 +164,7 @@ function BajaModal({ name, cancelRef, busy, error, onCancel, onConfirm }) {
   )
 }
 
-export default function SocioDetalle() {
+export default function MemberDetail() {
   const { pk } = useParams()
   const { user } = useAuth()
   const canWrite = SOCIOS_WRITE_ROLES.includes(user.role)

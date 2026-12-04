@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test'
 
-// T11 · Socios detalle y baja (S1, S4, S12, S14, S15, S21, S23-S25, S27).
+// T11 · Members detalle y baja (S1, S4, S12, S14, S15, S21, S23-S25, S27).
 // The stubs speak the backend's real shapes: a serialized member at
 // /api/members/<pk>/, its photo bytes at /api/members/<pk>/photo/ (404 when
 // absent), field errors keyed by serializer field, and a PATCH with only

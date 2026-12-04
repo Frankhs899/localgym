@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test'
 
-// T11 · Socios alta (S8-S19, S21, S23, S24). The API is stubbed with the shapes
+// T11 · Members alta (S8-S19, S21, S23, S24). The API is stubbed with the shapes
 // the backend actually returns: a 201 member body (optionally with the
 // top-level `warnings` key from L10), 400 field errors keyed by serializer
 // field, and a separate multipart POST to /api/members/<id>/photo/. Every

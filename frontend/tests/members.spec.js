@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test'
 
-// T11 · Socios listing (S1, S20, S24, S27). The API is stubbed exactly as the
+// T11 · Members listing (S1, S20, S24, S27). The API is stubbed exactly as the
 // backend answers it: DRF's count/next/previous/results envelope at
 // /api/members/?q=…, with /api/me/ deciding the role before the screen boots.
 // Every assertion reads what a person sees (copy, rows, badges, buttons) or the

@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { Link, useNavigate } from 'react-router'
 import { api } from '../api.js'
 import PageShell from '../components/PageShell.jsx'
-import { Field, FieldError } from '../components/field.jsx'
+import { Field, FieldError } from '../components/Field.jsx'
 
 // T11 · alta only (S8-S19, S21, S24). Every value is forwarded exactly as the
 // person typed it: document/phone normalization, age and uniqueness are the
@@ -90,7 +90,7 @@ function Advisory({ children }) {
   )
 }
 
-export default function SociosAlta() {
+export default function MemberNew() {
   const navigate = useNavigate()
   const [form, setForm] = useState(() => ({ ...EMPTY }))
   const [fieldErrors, setFieldErrors] = useState(null)

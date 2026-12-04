@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test'
 
-// R3-001 (L41): the field contract that `pages/Login.jsx` and `pages/Perfil.jsx`
+// R3-001 (L41): the field contract that `pages/Login.jsx` and `pages/Profile.jsx`
 // copy by hand is documented in a comment and asserted nowhere, so the three
 // regressions T7 actually measured are unguarded. Each probe below rebuilds the
 // exact failure it guards against and asserts on the *painted* result — computed
@@ -431,7 +431,7 @@ test('P5 · the reveal label follows the state on all three password fields', as
   // `aria-label` following the visible text and `aria-pressed` kept as the state
   // (the owner's chosen pattern, not the toggle-only one where the name never
   // changes). All three fields are checked because the control has one
-  // implementation in `components/field.jsx` and two screens render it.
+  // implementation in `components/Field.jsx` and two screens render it.
 
   await boot(page, { authed: false })
   await page.goto('/login')
@@ -523,7 +523,7 @@ test('P7 · Login keeps one error node for both fields', async ({ page }) => {
 // P8 pins S4: Mi perfil renders one node per field, each `role="alert"` and each
 // carrying **every** message the backend sent for that field joined with one
 // space. The current-password field used to render only the first message while
-// the new-password field joined them (`Perfil.jsx:141`/`:166` before T2), so a
+// the new-password field joined them (`Profile.jsx:141`/`:166` before T2), so a
 // `[0]` anywhere in the chain is what this probe makes visible. The exact text of
 // both nodes is the leak check: a message that crossed over, or one that went
 // missing, changes one of the two strings as well as the alert count.

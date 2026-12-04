@@ -1,7 +1,7 @@
 import { Link } from 'react-router'
 import PageShell from '../components/PageShell.jsx'
 
-export default function SinPermiso() {
+export default function Forbidden() {
   return (
     <PageShell title="Sin permiso">
       <div className="rounded-panel border border-line-strong bg-panel p-group">
