@@ -67,6 +67,25 @@ def image_bytes(image_format='PNG', size=(1200, 600), orientation=None, gps=Fals
     return output.getvalue()
 
 
+def opened_during_process(raw):
+    """Capture the Pillow objects process_photo opens, to inspect draft size."""
+    from unittest.mock import patch
+
+    from apps.members import photos
+
+    opened = []
+    real_open = Image.open
+
+    def capture_open(fp, *args, **kwargs):
+        image = real_open(fp, *args, **kwargs)
+        opened.append(image)
+        return image
+
+    with patch.object(photos.Image, 'open', side_effect=capture_open):
+        encoded = photos.process_photo(raw)
+    return opened, encoded
+
+
 def stored_image(member):
     """Open the file the endpoint stored and expose its bytes and facts."""
     member.refresh_from_db()
@@ -208,6 +227,107 @@ class PhotoUploadTests(PhotoApiTestCase):
         self.member.refresh_from_db()
         self.assertFalse(self.member.photo)
         self.assertEqual(self.media_files(), [])
+
+    def test_s5_upload_ceiling_is_the_photos_module_constant(self):
+        from apps.members import photos, views
+
+        self.assertIs(views.MAX_UPLOAD_BYTES, photos.MAX_UPLOAD_BYTES)
+
+        response = self.upload(b'\x00' * (photos.MAX_UPLOAD_BYTES + 1))
+
+        self.assertEqual(response.status_code, 400)
+        self.assertEqual(response.json(), {'photo': [SIZE_MESSAGE]})
+        self.member.refresh_from_db()
+        self.assertFalse(self.member.photo)
+        self.assertEqual(self.media_files(), [])
+
+    def test_s1_large_landscape_jpeg_decodes_at_reduced_scale(self):
+        source = image_bytes('JPEG', size=(4000, 3000))
+
+        opened, encoded = opened_during_process(source)
+
+        self.assertEqual(len(opened), 1)
+        self.assertLessEqual(opened[0].width, 2000)
+        self.assertLessEqual(opened[0].height, 1500)
+        with Image.open(io.BytesIO(encoded)) as result:
+            self.assertEqual(result.format, 'JPEG')
+            self.assertEqual(result.size, (800, 600))
+            self.assertEqual(result.getexif(), {})
+
+    def test_s1_large_portrait_jpeg_decodes_at_reduced_scale(self):
+        source = image_bytes('JPEG', size=(3000, 4000))
+
+        opened, encoded = opened_during_process(source)
+
+        self.assertEqual(len(opened), 1)
+        self.assertLessEqual(opened[0].width, 1500)
+        self.assertLessEqual(opened[0].height, 2000)
+        with Image.open(io.BytesIO(encoded)) as result:
+            self.assertEqual(result.size, (600, 800))
+
+    def test_s1_draft_is_a_noop_below_the_long_side_cap(self):
+        source = image_bytes('JPEG', size=(1200, 600))
+
+        opened, encoded = opened_during_process(source)
+
+        self.assertEqual(len(opened), 1)
+        self.assertEqual((opened[0].width, opened[0].height), (1200, 600))
+        with Image.open(io.BytesIO(encoded)) as result:
+            self.assertEqual(result.size, (800, 400))
+
+    def test_s1_exif_orientation_is_applied_after_draft(self):
+        source = image_bytes('JPEG', size=(4000, 3000), orientation=6)
+
+        opened, encoded = opened_during_process(source)
+
+        self.assertEqual(len(opened), 1)
+        self.assertLessEqual(opened[0].width, 2000)
+        self.assertLessEqual(opened[0].height, 1500)
+        with Image.open(io.BytesIO(encoded)) as result:
+            self.assertEqual(result.size, (600, 800))
+            self.assertEqual(result.getexif(), {})
+
+    def test_s1_jpeg_keeps_the_higher_pixel_ceiling(self):
+        from unittest.mock import patch
+
+        from apps.members import photos
+
+        with patch.object(photos, 'MAX_IMAGE_PIXELS', 100):
+            encoded = photos.process_photo(image_bytes('JPEG', size=(200, 200)))
+
+        with Image.open(io.BytesIO(encoded)) as result:
+            self.assertEqual(result.size, (200, 200))
+
+    def test_s1_jpeg_ceiling_rejects_oversized_sources(self):
+        from unittest.mock import patch
+
+        from apps.members import photos
+
+        self.assertEqual(photos.JPEG_MAX_PIXELS, 50_000_000)
+        self.assertEqual(photos.MAX_IMAGE_PIXELS, 20_000_000)
+
+        with patch('apps.members.photos.JPEG_MAX_PIXELS', 100):
+            response = self.upload(
+                image_bytes('JPEG', size=(200, 200)),
+                name='big.jpg',
+                content_type='image/jpeg',
+            )
+
+        self.assertEqual(response.status_code, 400)
+        self.assertEqual(response.json(), {'photo': [BOMB_MESSAGE]})
+        self.assertEqual(self.media_files(), [])
+
+    def test_s1_png_and_webp_keep_the_lower_pixel_ceiling(self):
+        from unittest.mock import patch
+
+        from apps.members import photos
+
+        for image_format in ('PNG', 'WEBP'):
+            with self.subTest(image_format=image_format):
+                with patch.object(photos, 'MAX_IMAGE_PIXELS', 100):
+                    with self.assertRaises(photos.PhotoError) as raised:
+                        photos.process_photo(image_bytes(image_format, size=(200, 200)))
+                self.assertEqual(str(raised.exception), BOMB_MESSAGE)
 
     def test_s30_processed_result_above_five_megabytes_is_rejected(self):
         # 800px JPEG quality 80 never realistically exceeds 5 MB, so the

@@ -19,7 +19,9 @@ from apps.members.models import member_photo_path
 MAX_UPLOAD_BYTES = 5 * 1024 * 1024
 MAX_OUTPUT_BYTES = 5 * 1024 * 1024
 MAX_IMAGE_PIXELS = 20_000_000
+JPEG_MAX_PIXELS = 50_000_000
 LONG_SIDE = 800
+JPEG_DRAFT_LONG_SIDE = 1600
 JPEG_QUALITY = 80
 ALLOWED_FORMATS = frozenset({'JPEG', 'PNG', 'WEBP'})
 METADATA_INFO_KEYS = ('exif', 'Raw profile type exif', 'xmp', 'XML:com.adobe.xmp')
@@ -40,6 +42,14 @@ class PhotoError(Exception):
     """A rejected photo: the view turns it into a keyed serializer error."""
 
 
+def jpeg_draft_target(size):
+    """Keep the source aspect: Pillow's draft() takes a minimum per axis."""
+    width, height = size
+    if width >= height:
+        return (JPEG_DRAFT_LONG_SIDE, max(1, height * JPEG_DRAFT_LONG_SIDE // width))
+    return (max(1, width * JPEG_DRAFT_LONG_SIDE // height), JPEG_DRAFT_LONG_SIDE)
+
+
 def process_photo(raw):
     """Return processed JPEG bytes, or raise PhotoError with a public message."""
     if len(raw) > MAX_UPLOAD_BYTES:
@@ -52,8 +62,13 @@ def process_photo(raw):
                 detected_format = (source.format or '').upper()
                 if detected_format not in ALLOWED_FORMATS:
                     raise PhotoError(UNSUPPORTED_FORMAT_MESSAGE)
-                if source.width * source.height > MAX_IMAGE_PIXELS:
+                pixel_ceiling = JPEG_MAX_PIXELS if detected_format == 'JPEG' else MAX_IMAGE_PIXELS
+                if source.width * source.height > pixel_ceiling:
                     raise PhotoError(DECOMPRESSION_BOMB_MESSAGE)
+                if detected_format == 'JPEG':
+                    # S1.1: draft() is in-place and only valid before the image
+                    # loads; libjpeg then decodes at 1/2, 1/4 or 1/8 scale.
+                    source.draft('RGB', jpeg_draft_target(source.size))
                 # Pillow's copy keeps the EXIF block, so the metadata is
                 # dropped below, after the rotation has been applied.
                 oriented = ImageOps.exif_transpose(source) or source.copy()
