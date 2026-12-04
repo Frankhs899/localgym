@@ -32,6 +32,12 @@ if errorlevel 1 (
     exit /b 1
 )
 
+echo [LocalGym] Limpiando fotos sin uso...
+backend\.venv\Scripts\python.exe backend\manage.py members_sweep_photos
+if errorlevel 1 (
+    echo [LocalGym] Aviso: no se pudo limpiar las fotos sin uso. El servidor arranca igual.
+)
+
 echo [LocalGym] Iniciando servidor en http://localhost:8000 ...
 echo [LocalGym] Deja esta ventana abierta mientras uses el sistema.
 echo.

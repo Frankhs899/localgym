@@ -128,7 +128,8 @@ Esto genera `frontend\dist`, la versión compilada que sirve el servidor.
 ## 7. Probar el servidor
 
 Doble clic en `C:\LocalGym\scripts\start_server.bat`. El script prepara los
-archivos estáticos y arranca el servidor en el puerto 8000.
+archivos estáticos, limpia las fotos sin uso y arranca el servidor en el
+puerto 8000.
 
 - En la misma PC: abre <http://localhost:8000>.
 - En otro equipo de la red: abre `http://<IP-de-la-PC>:8000`.
@@ -136,6 +137,32 @@ archivos estáticos y arranca el servidor en el puerto 8000.
 La primera vez, Windows Firewall pregunta si permitir el acceso: marca la
 casilla de **redes privadas** y acepta. La ventana negra del servidor debe
 quedar abierta mientras el sistema esté en uso.
+
+## Limpieza de fotos sin uso
+
+Cada vez que arranca `start_server.bat` se ejecuta un barrido: borra los
+archivos de la carpeta `socios` que ya no pertenecen a ningún socio. Las fotos
+modificadas en los últimos 10 minutos se dejan intactas para no borrar una
+foto que se esté subiendo. Si el barrido falla, aparece un aviso y el
+servidor arranca igual.
+
+Para ejecutarlo a mano (por ejemplo, para liberar espacio sin reiniciar):
+
+```bat
+cd C:\LocalGym
+backend\.venv\Scripts\python backend\manage.py members_sweep_photos
+```
+
+Opciones:
+
+- `--dry-run`: muestra qué archivos se borrarían sin borrarlos.
+- `--all`: incluye también las fotos de los últimos 10 minutos.
+
+Con `--all` a mano, hazlo solo con el sistema sin uso: podría borrar una
+foto recién guardada antes de que se registre en la base; el barrido
+automático del arranque es seguro.
+
+En el uso diario no hay que hacer nada: el arranque del servidor ya lo hace.
 
 ## 8. Activar el autoarranque
 

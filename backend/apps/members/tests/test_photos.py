@@ -10,8 +10,10 @@ so no test can write into LOCALGYM_DATA_DIR or the repository.
 """
 
 import io
+import os
 import struct
 import tempfile
+import time
 import uuid
 import zlib
 from datetime import date
@@ -19,6 +21,7 @@ from pathlib import Path
 
 from django.conf import settings
 from django.core.files.uploadedfile import SimpleUploadedFile
+from django.core.management import call_command
 from django.test import override_settings
 from PIL import ExifTags, Image
 
@@ -34,6 +37,7 @@ UNSUPPORTED_MESSAGE = (
 )
 TOO_LARGE_OUTPUT_MESSAGE = 'La foto procesada no puede superar 5 MB.'
 BOMB_MESSAGE = 'La foto tiene dimensiones demasiado grandes para procesarla.'
+BUSY_MESSAGE = 'El servidor está ocupado procesando fotos. Probá de nuevo en unos segundos.'
 
 
 def bomb_header_bytes(width=15000, height=15000):
@@ -65,6 +69,25 @@ def image_bytes(image_format='PNG', size=(1200, 600), orientation=None, gps=Fals
     output = io.BytesIO()
     image.save(output, format=image_format, **options)
     return output.getvalue()
+
+
+def opened_during_process(raw):
+    """Capture the Pillow objects process_photo opens, to inspect draft size."""
+    from unittest.mock import patch
+
+    from apps.members import photos
+
+    opened = []
+    real_open = Image.open
+
+    def capture_open(fp, *args, **kwargs):
+        image = real_open(fp, *args, **kwargs)
+        opened.append(image)
+        return image
+
+    with patch.object(photos.Image, 'open', side_effect=capture_open):
+        encoded = photos.process_photo(raw)
+    return opened, encoded
 
 
 def stored_image(member):
@@ -141,6 +164,26 @@ class PhotoUploadTests(PhotoApiTestCase):
         _, _, facts = stored_image(self.member)
         self.assertEqual(facts['size'], (800, 200))
 
+    def test_s8_stored_jpeg_uses_quality_80_quantization(self):
+        response = self.upload(image_bytes(size=(1200, 600)), name='quality.png')
+
+        self.assertEqual(response.status_code, 200)
+        _, data, facts = stored_image(self.member)
+        self.assertEqual(facts['format'], 'JPEG')
+        with Image.open(io.BytesIO(data)) as stored:
+            stored_tables = dict(stored.quantization)
+            pixels = stored.copy()
+        references = {}
+        for quality in (75, 80, 85):
+            output = io.BytesIO()
+            pixels.save(output, format='JPEG', quality=quality)
+            with Image.open(io.BytesIO(output.getvalue())) as reference:
+                references[quality] = dict(reference.quantization)
+
+        self.assertEqual(stored_tables, references[80])
+        self.assertNotEqual(stored_tables, references[75])
+        self.assertNotEqual(stored_tables, references[85])
+
     def test_s21_a_smaller_image_is_not_upscaled(self):
         response = self.upload(image_bytes(size=(300, 200)))
 
@@ -208,6 +251,107 @@ class PhotoUploadTests(PhotoApiTestCase):
         self.member.refresh_from_db()
         self.assertFalse(self.member.photo)
         self.assertEqual(self.media_files(), [])
+
+    def test_s5_upload_ceiling_is_the_photos_module_constant(self):
+        from apps.members import photos, views
+
+        self.assertIs(views.MAX_UPLOAD_BYTES, photos.MAX_UPLOAD_BYTES)
+
+        response = self.upload(b'\x00' * (photos.MAX_UPLOAD_BYTES + 1))
+
+        self.assertEqual(response.status_code, 400)
+        self.assertEqual(response.json(), {'photo': [SIZE_MESSAGE]})
+        self.member.refresh_from_db()
+        self.assertFalse(self.member.photo)
+        self.assertEqual(self.media_files(), [])
+
+    def test_s1_large_landscape_jpeg_decodes_at_reduced_scale(self):
+        source = image_bytes('JPEG', size=(4000, 3000))
+
+        opened, encoded = opened_during_process(source)
+
+        self.assertEqual(len(opened), 1)
+        self.assertLessEqual(opened[0].width, 2000)
+        self.assertLessEqual(opened[0].height, 1500)
+        with Image.open(io.BytesIO(encoded)) as result:
+            self.assertEqual(result.format, 'JPEG')
+            self.assertEqual(result.size, (800, 600))
+            self.assertEqual(result.getexif(), {})
+
+    def test_s1_large_portrait_jpeg_decodes_at_reduced_scale(self):
+        source = image_bytes('JPEG', size=(3000, 4000))
+
+        opened, encoded = opened_during_process(source)
+
+        self.assertEqual(len(opened), 1)
+        self.assertLessEqual(opened[0].width, 1500)
+        self.assertLessEqual(opened[0].height, 2000)
+        with Image.open(io.BytesIO(encoded)) as result:
+            self.assertEqual(result.size, (600, 800))
+
+    def test_s1_draft_is_a_noop_below_the_long_side_cap(self):
+        source = image_bytes('JPEG', size=(1200, 600))
+
+        opened, encoded = opened_during_process(source)
+
+        self.assertEqual(len(opened), 1)
+        self.assertEqual((opened[0].width, opened[0].height), (1200, 600))
+        with Image.open(io.BytesIO(encoded)) as result:
+            self.assertEqual(result.size, (800, 400))
+
+    def test_s1_exif_orientation_is_applied_after_draft(self):
+        source = image_bytes('JPEG', size=(4000, 3000), orientation=6)
+
+        opened, encoded = opened_during_process(source)
+
+        self.assertEqual(len(opened), 1)
+        self.assertLessEqual(opened[0].width, 2000)
+        self.assertLessEqual(opened[0].height, 1500)
+        with Image.open(io.BytesIO(encoded)) as result:
+            self.assertEqual(result.size, (600, 800))
+            self.assertEqual(result.getexif(), {})
+
+    def test_s1_jpeg_keeps_the_higher_pixel_ceiling(self):
+        from unittest.mock import patch
+
+        from apps.members import photos
+
+        with patch.object(photos, 'MAX_IMAGE_PIXELS', 100):
+            encoded = photos.process_photo(image_bytes('JPEG', size=(200, 200)))
+
+        with Image.open(io.BytesIO(encoded)) as result:
+            self.assertEqual(result.size, (200, 200))
+
+    def test_s1_jpeg_ceiling_rejects_oversized_sources(self):
+        from unittest.mock import patch
+
+        from apps.members import photos
+
+        self.assertEqual(photos.JPEG_MAX_PIXELS, 50_000_000)
+        self.assertEqual(photos.MAX_IMAGE_PIXELS, 20_000_000)
+
+        with patch('apps.members.photos.JPEG_MAX_PIXELS', 100):
+            response = self.upload(
+                image_bytes('JPEG', size=(200, 200)),
+                name='big.jpg',
+                content_type='image/jpeg',
+            )
+
+        self.assertEqual(response.status_code, 400)
+        self.assertEqual(response.json(), {'photo': [BOMB_MESSAGE]})
+        self.assertEqual(self.media_files(), [])
+
+    def test_s1_png_and_webp_keep_the_lower_pixel_ceiling(self):
+        from unittest.mock import patch
+
+        from apps.members import photos
+
+        for image_format in ('PNG', 'WEBP'):
+            with self.subTest(image_format=image_format):
+                with patch.object(photos, 'MAX_IMAGE_PIXELS', 100):
+                    with self.assertRaises(photos.PhotoError) as raised:
+                        photos.process_photo(image_bytes(image_format, size=(200, 200)))
+                self.assertEqual(str(raised.exception), BOMB_MESSAGE)
 
     def test_s30_processed_result_above_five_megabytes_is_rejected(self):
         # 800px JPEG quality 80 never realistically exceeds 5 MB, so the
@@ -282,23 +426,173 @@ class PhotoUploadTests(PhotoApiTestCase):
         self.assertEqual(self.media_files(), [])
 
 
+class PhotoConcurrencyTests(PhotoApiTestCase):
+    def test_s2_busy_processing_raises_the_dedicated_error(self):
+        import threading
+        from unittest.mock import patch
+
+        from apps.members import photos
+
+        self.assertEqual(photos.PROCESSING_WAIT_SECONDS, 10)
+        with patch.object(photos, 'PROCESSING_SLOTS', threading.BoundedSemaphore(0)), patch.object(
+            photos, 'PROCESSING_WAIT_SECONDS', 0.01
+        ):
+            with self.assertRaises(photos.PhotoBusyError) as raised:
+                photos.process_photo(image_bytes(size=(120, 100)))
+
+        self.assertEqual(str(raised.exception), BUSY_MESSAGE)
+
+    def test_s2_cap_hit_is_a_503_field_error_with_no_file_or_row_change(self):
+        import threading
+        from unittest.mock import patch
+
+        from apps.members import photos
+
+        first = self.upload(image_bytes(size=(200, 100)), name='first.png')
+        self.assertEqual(first.status_code, 200)
+        stored_image(self.member)
+        previous_name = self.member.photo.name
+        before = self.snapshot()
+        before_files = [path for path in self.media_files() if path.is_file()]
+
+        with patch.object(photos, 'PROCESSING_SLOTS', threading.BoundedSemaphore(0)), patch.object(
+            photos, 'PROCESSING_WAIT_SECONDS', 0.01
+        ):
+            response = self.upload(image_bytes(size=(120, 100)), name='second.png')
+
+        self.assertEqual(response.status_code, 503)
+        self.assertEqual(response.json(), {'photo': [BUSY_MESSAGE]})
+        self.assertIn(BUSY_MESSAGE.encode('utf-8'), response.content)
+        self.assertEqual(response.json()['photo'], [BUSY_MESSAGE])
+        self.assertEqual(self.snapshot(), before)
+        self.member.refresh_from_db()
+        self.assertEqual(self.member.photo.name, previous_name)
+        self.assertEqual([path for path in self.media_files() if path.is_file()], before_files)
+
+    def test_s2_processing_slot_is_released_after_success_and_photo_error(self):
+        from apps.members import photos
+
+        def assert_two_slots_available():
+            acquired = []
+            try:
+                for _ in range(2):
+                    acquired.append(photos.PROCESSING_SLOTS.acquire(blocking=False))
+                self.assertTrue(all(acquired))
+                self.assertFalse(photos.PROCESSING_SLOTS.acquire(blocking=False))
+            finally:
+                for _ in acquired:
+                    photos.PROCESSING_SLOTS.release()
+
+        self.assertEqual(photos.PROCESSING_SLOTS._initial_value, 2)
+        assert_two_slots_available()
+
+        accepted = self.upload(image_bytes(size=(120, 100)))
+        self.assertEqual(accepted.status_code, 200)
+        assert_two_slots_available()
+
+        rejected = self.upload(b'not an image at all', name='fake.png')
+        self.assertEqual(rejected.status_code, 400)
+        self.assertEqual(rejected.json(), {'photo': [UNSUPPORTED_MESSAGE]})
+        assert_two_slots_available()
+
+    def test_s2_an_unexpected_error_still_releases_the_processing_slot(self):
+        from unittest.mock import patch
+
+        from apps.members import photos
+
+        initial = photos.PROCESSING_SLOTS._value
+        self.assertEqual(initial, 2)
+
+        with patch.object(photos.ImageOps, 'exif_transpose', side_effect=RuntimeError('boom')):
+            with self.assertRaises(photos.PhotoError):
+                photos.process_photo(image_bytes(size=(120, 100)))
+
+        self.assertEqual(photos.PROCESSING_SLOTS._value, initial)
+
+    def test_s2_real_semaphore_caps_overlapping_processing_at_two(self):
+        import threading
+        from unittest.mock import patch
+
+        from apps.members import photos
+
+        raw = image_bytes('PNG', size=(64, 64))
+        real_exif_transpose = photos.ImageOps.exif_transpose
+        guard = threading.Lock()
+        active = {'now': 0, 'max': 0}
+        pair_inside = threading.Barrier(2, timeout=5)
+        release = threading.Event()
+        two_observed = threading.Event()
+
+        def instrumented(image):
+            with guard:
+                active['now'] += 1
+                active['max'] = max(active['max'], active['now'])
+                if active['now'] >= 2:
+                    two_observed.set()
+            try:
+                pair_inside.wait(timeout=5)
+                release.wait(timeout=5)
+            finally:
+                with guard:
+                    active['now'] -= 1
+            return real_exif_transpose(image)
+
+        results = []
+
+        def worker():
+            try:
+                results.append(photos.process_photo(raw))
+            except Exception as exc:  # asserted on the main thread, not in a worker
+                results.append(exc)
+
+        with patch.object(photos.ImageOps, 'exif_transpose', side_effect=instrumented):
+            threads = [threading.Thread(target=worker) for _ in range(4)]
+            for thread in threads:
+                thread.start()
+            try:
+                self.assertTrue(two_observed.wait(timeout=5))
+            finally:
+                release.set()
+            for thread in threads:
+                thread.join(timeout=10)
+
+        self.assertEqual([thread for thread in threads if thread.is_alive()], [])
+        self.assertEqual(len(results), 4)
+        self.assertTrue(all(isinstance(result, bytes) for result in results), results)
+        self.assertEqual(active['max'], 2)
+
+
 class PhotoReplacementTests(PhotoApiTestCase):
-    def test_s21_replacement_deletes_the_previous_file_and_keeps_exactly_one(self):
+    def test_s3_replacement_leaves_the_previous_file_for_the_sweep(self):
         first = self.upload(image_bytes(size=(400, 200)), name='first.png')
         self.assertEqual(first.status_code, 200)
         _, old_bytes, _ = stored_image(self.member)
         old_name = self.member.photo.name
+        old_path = Path(settings.MEDIA_ROOT) / old_name
+        # Outside the grace window: the sweep may collect it after the upload.
+        old_mtime = time.time() - 3600
+        os.utime(old_path, (old_mtime, old_mtime))
 
         second = self.upload(image_bytes(size=(600, 300)), name='second.png')
         self.assertEqual(second.status_code, 200)
         _, new_bytes, _ = stored_image(self.member)
+        new_path = Path(settings.MEDIA_ROOT) / self.member.photo.name
 
         self.assertNotEqual(old_name, self.member.photo.name)
         self.assertNotEqual(old_bytes, new_bytes)
-        self.assertFalse((Path(settings.MEDIA_ROOT) / old_name).exists())
-        self.assertEqual([path for path in self.media_files() if path.is_file()], [
-            Path(settings.MEDIA_ROOT) / self.member.photo.name
-        ])
+        self.assertTrue(old_path.is_file())
+        self.assertTrue(new_path.is_file())
+        self.assertCountEqual(
+            [path for path in self.media_files() if path.is_file()], [old_path, new_path]
+        )
+
+        output = io.StringIO()
+        call_command('members_sweep_photos', stdout=output)
+
+        self.assertFalse(old_path.exists())
+        self.assertTrue(new_path.exists())
+        self.assertIn(f'Eliminado: {old_name}', output.getvalue())
+        self.assertEqual([path for path in self.media_files() if path.is_file()], [new_path])
 
     def test_s21_failed_replacement_keeps_the_previous_photo(self):
         first = self.upload(image_bytes(size=(400, 200)), name='first.png')
@@ -316,7 +610,7 @@ class PhotoReplacementTests(PhotoApiTestCase):
             Path(settings.MEDIA_ROOT) / previous_name
         ])
 
-    def test_s21_failed_previous_file_deletion_does_not_fail_the_replacement(self):
+    def test_s3_replacement_does_not_delete_the_previous_file(self):
         from unittest.mock import patch
 
         first = self.upload(image_bytes(size=(400, 200)), name='first.png')
@@ -333,7 +627,7 @@ class PhotoReplacementTests(PhotoApiTestCase):
 
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response.json()['photo'], PHOTO_URL.format(self.member.pk))
-        delete.assert_called_once_with(previous_name)
+        delete.assert_not_called()
         _, after, _ = stored_image(self.member)
         self.assertNotEqual(after, before)
         self.assertCountEqual(
@@ -344,7 +638,7 @@ class PhotoReplacementTests(PhotoApiTestCase):
             ],
         )
 
-    def test_s21_delete_helpers_treat_cleanup_failure_as_best_effort(self):
+    def test_s3_replace_member_photo_does_not_delete_the_previous_file(self):
         from unittest.mock import patch
 
         from apps.members.photos import process_photo, replace_member_photo
@@ -361,7 +655,7 @@ class PhotoReplacementTests(PhotoApiTestCase):
         ) as delete:
             stored_name = replace_member_photo(self.member, encoded, self.reception)
 
-        self.assertEqual(delete.call_args.args, (previous_name,))
+        delete.assert_not_called()
         self.assertEqual(stored_name, self.member.photo.name)
         self.member.refresh_from_db()
         self.assertEqual(self.member.photo.name, stored_name)
@@ -381,6 +675,44 @@ class PhotoReplacementTests(PhotoApiTestCase):
         self.assertEqual([path for path in self.media_files() if path.is_file()], [])
         self.member.refresh_from_db()
         self.assertFalse(self.member.photo)
+
+
+class PhotoDownloadReplacementTests(PhotoApiTestCase):
+    def test_s4_in_flight_download_survives_replacement_and_the_sweep_collects_old_file(self):
+        first = self.upload(image_bytes(size=(400, 200)), name='first.png')
+        self.assertEqual(first.status_code, 200)
+        _, original_bytes, _ = stored_image(self.member)
+        old_name = self.member.photo.name
+        old_path = Path(settings.MEDIA_ROOT) / old_name
+
+        # The response has not been consumed yet: the replacement happens
+        # while its body is still in flight (S4).
+        download = self.download(self.admin)
+        self.assertEqual(download.status_code, 200)
+        replacement = self.upload(image_bytes(size=(600, 300)), name='second.png')
+        self.assertEqual(replacement.status_code, 200)
+
+        body = b''.join(download.streaming_content)
+        download.close()
+        self.assertEqual(body, original_bytes)
+        self.assertTrue(old_path.is_file())
+
+        _, new_bytes, _ = stored_image(self.member)
+        self.assertNotEqual(new_bytes, original_bytes)
+        new_path = Path(settings.MEDIA_ROOT) / self.member.photo.name
+        self.assertNotEqual(old_path, new_path)
+        self.assertTrue(new_path.is_file())
+
+        # The sweep, and only the sweep, collects the unreferenced old file.
+        old_mtime = time.time() - 3600
+        os.utime(old_path, (old_mtime, old_mtime))
+        output = io.StringIO()
+        call_command('members_sweep_photos', stdout=output)
+
+        self.assertFalse(old_path.exists())
+        self.assertTrue(new_path.is_file())
+        self.assertIn(f'Eliminado: {old_name}', output.getvalue())
+        self.assertEqual([path for path in self.media_files() if path.is_file()], [new_path])
 
 
 class PhotoAccessTests(PhotoApiTestCase):

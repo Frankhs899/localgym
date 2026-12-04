@@ -176,6 +176,33 @@ MEDIA_URL = ''
 
 DEFAULT_AUTO_FIELD = 'django.db.models.BigAutoField'
 
+# Issue #63 (T6/S6): upload facts reach the console at INFO. A dedicated
+# handler name keeps Django's own default 'console' handler and loggers
+# untouched; disable_existing_loggers=False preserves their behaviour, and
+# no root handler or level is set, so other loggers keep their defaults.
+LOGGING = {
+    'version': 1,
+    'disable_existing_loggers': False,
+    'formatters': {
+        'photo': {
+            'format': '%(asctime)s %(levelname)s %(name)s %(message)s',
+        },
+    },
+    'handlers': {
+        'photo_console': {
+            'class': 'logging.StreamHandler',
+            'formatter': 'photo',
+        },
+    },
+    'loggers': {
+        'apps.members.photos': {
+            'handlers': ['photo_console'],
+            'level': 'INFO',
+            'propagate': False,
+        },
+    },
+}
+
 # Issue #4 (S4/S5): CSRF failures answer 403 as JSON, the only 403 in the
 # API contract, so the SPA can tell them apart from the 404 contract.
 CSRF_FAILURE_VIEW = 'apps.accounts.views.csrf_failure'
