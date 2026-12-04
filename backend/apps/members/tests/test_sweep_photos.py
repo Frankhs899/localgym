@@ -10,6 +10,7 @@ import os
 import tempfile
 import time
 from pathlib import Path
+from unittest.mock import patch
 
 from django.conf import settings
 from django.core.management import call_command
@@ -61,6 +62,24 @@ class SweepPhotosTests(MemberApiTestCase):
         self.assertFalse(orphan.exists())
         self.assertTrue(referenced.exists())
         self.assertIn('Eliminado: socios/orphan.jpg', output)
+        self.assertIn('Archivos revisados: 2, eliminados: 1, conservados: 1.', output)
+
+    def test_s3_an_undeletable_orphan_is_kept_and_the_sweep_continues(self):
+        locked = self.write_photo('a_locked.jpg')
+        free = self.write_photo('z_free.jpg')
+        real_unlink = Path.unlink
+
+        def unlink(path, *args, **kwargs):
+            if path.name == 'a_locked.jpg':
+                raise PermissionError(13, 'Permission denied', str(path))
+            return real_unlink(path, *args, **kwargs)
+
+        with patch.object(Path, 'unlink', unlink):
+            output = self.sweep()
+
+        self.assertTrue(locked.exists())
+        self.assertFalse(free.exists())
+        self.assertIn('No se pudo eliminar: socios/a_locked.jpg (archivo en uso).', output)
         self.assertIn('Archivos revisados: 2, eliminados: 1, conservados: 1.', output)
 
     def test_s3_dry_run_reports_the_orphan_without_deleting_it(self):

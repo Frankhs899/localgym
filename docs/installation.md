@@ -158,6 +158,10 @@ Opciones:
 - `--dry-run`: muestra qué archivos se borrarían sin borrarlos.
 - `--all`: incluye también las fotos de los últimos 10 minutos.
 
+Con `--all` a mano, hazlo solo con el sistema sin uso: podría borrar una
+foto recién guardada antes de que se registre en la base; el barrido
+automático del arranque es seguro.
+
 En el uso diario no hay que hacer nada: el arranque del servidor ya lo hace.
 
 ## 8. Activar el autoarranque

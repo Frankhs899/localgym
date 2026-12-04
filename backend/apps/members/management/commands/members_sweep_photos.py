@@ -53,7 +53,12 @@ class Command(BaseCommand):
                 kept += 1
                 self.stdout.write(f'Se eliminaria: {stored_name}')
             else:
-                path.unlink()
+                try:
+                    path.unlink()
+                except OSError:
+                    kept += 1
+                    self.stdout.write(f'No se pudo eliminar: {stored_name} (archivo en uso).')
+                    continue
                 deleted += 1
                 self.stdout.write(f'Eliminado: {stored_name}')
         self.stdout.write(

@@ -164,6 +164,26 @@ class PhotoUploadTests(PhotoApiTestCase):
         _, _, facts = stored_image(self.member)
         self.assertEqual(facts['size'], (800, 200))
 
+    def test_s8_stored_jpeg_uses_quality_80_quantization(self):
+        response = self.upload(image_bytes(size=(1200, 600)), name='quality.png')
+
+        self.assertEqual(response.status_code, 200)
+        _, data, facts = stored_image(self.member)
+        self.assertEqual(facts['format'], 'JPEG')
+        with Image.open(io.BytesIO(data)) as stored:
+            stored_tables = dict(stored.quantization)
+            pixels = stored.copy()
+        references = {}
+        for quality in (75, 80, 85):
+            output = io.BytesIO()
+            pixels.save(output, format='JPEG', quality=quality)
+            with Image.open(io.BytesIO(output.getvalue())) as reference:
+                references[quality] = dict(reference.quantization)
+
+        self.assertEqual(stored_tables, references[80])
+        self.assertNotEqual(stored_tables, references[75])
+        self.assertNotEqual(stored_tables, references[85])
+
     def test_s21_a_smaller_image_is_not_upscaled(self):
         response = self.upload(image_bytes(size=(300, 200)))
 
@@ -475,6 +495,20 @@ class PhotoConcurrencyTests(PhotoApiTestCase):
         self.assertEqual(rejected.json(), {'photo': [UNSUPPORTED_MESSAGE]})
         assert_two_slots_available()
 
+    def test_s2_an_unexpected_error_still_releases_the_processing_slot(self):
+        from unittest.mock import patch
+
+        from apps.members import photos
+
+        initial = photos.PROCESSING_SLOTS._value
+        self.assertEqual(initial, 2)
+
+        with patch.object(photos.ImageOps, 'exif_transpose', side_effect=RuntimeError('boom')):
+            with self.assertRaises(photos.PhotoError):
+                photos.process_photo(image_bytes(size=(120, 100)))
+
+        self.assertEqual(photos.PROCESSING_SLOTS._value, initial)
+
     def test_s2_real_semaphore_caps_overlapping_processing_at_two(self):
         import threading
         from unittest.mock import patch
@@ -576,7 +610,7 @@ class PhotoReplacementTests(PhotoApiTestCase):
             Path(settings.MEDIA_ROOT) / previous_name
         ])
 
-    def test_s21_failed_previous_file_deletion_does_not_fail_the_replacement(self):
+    def test_s3_replacement_does_not_delete_the_previous_file(self):
         from unittest.mock import patch
 
         first = self.upload(image_bytes(size=(400, 200)), name='first.png')
@@ -604,7 +638,7 @@ class PhotoReplacementTests(PhotoApiTestCase):
             ],
         )
 
-    def test_s21_delete_helpers_treat_cleanup_failure_as_best_effort(self):
+    def test_s3_replace_member_photo_does_not_delete_the_previous_file(self):
         from unittest.mock import patch
 
         from apps.members.photos import process_photo, replace_member_photo

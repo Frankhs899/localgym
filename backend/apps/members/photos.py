@@ -76,6 +76,9 @@ def process_photo(raw, member_id=None):
         with warnings.catch_warnings():
             warnings.simplefilter('error', Image.DecompressionBombWarning)
             with Image.open(BytesIO(raw)) as source:
+                # The header carries the real source dimensions: draft()
+                # changes size in place and must not redefine this fact (S6).
+                source_dimensions = source.size
                 detected_format = (source.format or '').upper()
                 if detected_format not in ALLOWED_FORMATS:
                     raise PhotoError(UNSUPPORTED_FORMAT_MESSAGE)
@@ -90,7 +93,6 @@ def process_photo(raw, member_id=None):
                 # dropped below, after the rotation has been applied.
                 oriented = ImageOps.exif_transpose(source) or source.copy()
 
-        source_dimensions = oriented.size
         with oriented:
             for key in METADATA_INFO_KEYS:
                 oriented.info.pop(key, None)

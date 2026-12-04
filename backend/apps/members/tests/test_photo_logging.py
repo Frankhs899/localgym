@@ -30,6 +30,20 @@ class PhotoLoggingTests(PhotoApiTestCase):
         self.assertIn('output_dimensions=800x400', message)
         self.assertRegex(message, r'duration_ms=\d+(?:\.\d+)?')
 
+    def test_s6_source_dimensions_are_the_real_jpeg_dimensions_before_draft(self):
+        raw = image_bytes('JPEG', size=(4000, 3000))
+
+        with self.assertLogs('apps.members.photos', level='INFO') as captured:
+            response = self.upload(raw, name='big.jpg', content_type='image/jpeg')
+
+        self.assertEqual(response.status_code, 200)
+        _, _, facts = stored_image(self.member)
+        self.assertEqual(facts['size'], (800, 600))
+        self.assertEqual(len(captured.records), 1)
+        message = captured.records[0].getMessage()
+        self.assertIn('source_dimensions=4000x3000', message)
+        self.assertIn('output_dimensions=800x600', message)
+
     def test_s6_a_slow_upload_emits_one_warning_line_with_the_same_facts(self):
         raw = image_bytes('PNG', size=(1200, 600))
 
