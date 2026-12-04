@@ -21,7 +21,7 @@ Branch: `issue/code-english-rename` · Source request: L1
 - T2 — identifier renames, `.deactivate-scrim` across code and artboards (S4) — commit: `7788496`
 - T3 — DOM id renames in code and probes (S5) — commit: `ea635e2`
 - T4 — route renames, catch-all test, convention and stale docs (S6, S7) — commit: `98b084a`
-- T5 — pin the route contract in a probe and finish the English identifier cleanup in the probes (S6; verifier advisories 1-3) — commit:
+- T5 — pin the route contract in a probe and finish the English identifier cleanup in the probes (S6; verifier advisories 1-3) — commit: `85c41eb`
 
 ## Log
 
