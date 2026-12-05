@@ -1,10 +1,11 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
-import { useParams } from 'react-router'
+import { useLocation, useParams } from 'react-router'
 import { api } from '../api.js'
 import { useAuth } from '../auth-context.js'
 import PageShell from '../components/PageShell.jsx'
 import StateBadge from '../components/StateBadge.jsx'
+import MemberCreatedNotice from '../components/MemberCreatedNotice.jsx'
 import { Field, FieldError } from '../components/Field.jsx'
 import { MEMBER_WRITE_ROLES } from '../sections.js'
 
@@ -166,8 +167,10 @@ function DeactivateModal({ name, cancelRef, busy, error, onCancel, onConfirm }) 
 
 export default function MemberDetail() {
   const { id } = useParams()
+  const { state: locationState } = useLocation()
   const { user } = useAuth()
   const canWrite = MEMBER_WRITE_ROLES.includes(user.role)
+  const created = locationState?.created
   // S14/S23: recepción writes the rest of the ficha, but only admin owns the
   // document identity; the two affordances are deliberately not the same one.
   const canEditDocument = user.role === 'admin'
@@ -424,6 +427,8 @@ export default function MemberDetail() {
         Socio #{member.id} · alta {member.created_at?.slice(0, 10)} ·{' '}
         {member.document_type} {member.document_number}
       </p>
+
+      {created && <MemberCreatedNotice created={created} />}
 
       {status && (
         <p

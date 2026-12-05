@@ -3,12 +3,14 @@ import { Link, useNavigate } from 'react-router'
 import { api } from '../api.js'
 import PageShell from '../components/PageShell.jsx'
 import { Field, FieldError } from '../components/Field.jsx'
+import MemberCreatedNotice from '../components/MemberCreatedNotice.jsx'
 
 // T11 · alta only (S8-S19, S21, S24). Every value is forwarded exactly as the
 // person typed it: document/phone normalization, age and uniqueness are the
 // backend's job (S10/S16/S18). The client only says what is required and shows
 // the messages the backend sends, attached to the field that owns them. The
-// detail screen belongs to a later unit; a plain success lands on the listing.
+// submit always reaches DRF, whose `es` catalog writes the required copy (S5).
+// Every create lands on the new member's ficha with one shared notice (S6).
 
 const EMPTY = {
   document_type: 'CC',
@@ -23,21 +25,6 @@ const EMPTY = {
   emergency_contact_phone: '',
   emergency_contact_relationship: '',
 }
-
-// Emptiness is the only client-side rule (S8/S18/S19): it is guidance, not a
-// replacement for the serializer's shape, age, uniqueness or phone checks.
-const REQUIRED = [
-  'first_name',
-  'last_name',
-  'document_type',
-  'document_number',
-  'birth_date',
-  'phone',
-  'emergency_contact_first_name',
-  'emergency_contact_last_name',
-  'emergency_contact_phone',
-  'emergency_contact_relationship',
-]
 
 const IDS = {
   first_name: 'members-first-name',
@@ -61,34 +48,6 @@ const groupLabel = 'mb-tight block text-label tracking-[0.06em] text-muted upper
 const hint = 'mt-tight text-meta text-muted'
 const ghostButton =
   'inline-flex min-h-[36px] items-center rounded-control border border-line-strong px-stack py-tight text-meta font-semibold text-text transition-colors hover:bg-panel-2'
-
-function Advisory({ children }) {
-  // design/system.md § Aviso no bloqueante: panel-2 surface, line-strong
-  // border, text-2 copy, the datum in text, and role="status" — never danger,
-  // never an error slot, never role="alert" (S16/L10).
-  return (
-    <div
-      role="status"
-      className="mt-group flex items-start gap-inset rounded-control border border-line-strong bg-panel-2 p-stack text-meta text-text-2"
-    >
-      <svg
-        aria-hidden="true"
-        width="14"
-        height="14"
-        viewBox="0 0 24 24"
-        fill="none"
-        stroke="currentColor"
-        strokeWidth="2"
-        strokeLinecap="round"
-        className="mt-px flex-none text-muted"
-      >
-        <circle cx="12" cy="12" r="9" />
-        <path d="M12 11v5M12 7.5v.5" />
-      </svg>
-      <p className="m-0">{children}</p>
-    </div>
-  )
-}
 
 export default function MemberNew() {
   const navigate = useNavigate()
@@ -137,15 +96,6 @@ export default function MemberNew() {
       return
     }
 
-    const missing = REQUIRED.filter((key) => !String(form[key] ?? '').trim())
-    if (missing.length > 0) {
-      // No request at all: the screen says which fields still need a value.
-      setFieldErrors(
-        Object.fromEntries(missing.map((key) => [key, ['Este dato es obligatorio.']])),
-      )
-      return
-    }
-
     setFieldErrors(null)
     setFormError('')
     setBusy(true)
@@ -156,6 +106,17 @@ export default function MemberNew() {
         delete payload.email
       }
       const { data } = await api('/api/members/', { method: 'POST', body: payload })
+
+      // The notice hides the form as soon as the create is committed (S6):
+      // no second POST is possible while the photo upload finishes.
+      const outcome = {
+        name: `${data.first_name} ${data.last_name}`,
+        document: data.document_number,
+        phone: form.phone,
+        warnings: data?.warnings,
+        photoError: '',
+      }
+      setCreated(outcome)
 
       // The create is committed before the photo is attempted (S21): a failed
       // upload must never turn into a failed or rolled-back create.
@@ -173,20 +134,12 @@ export default function MemberNew() {
         }
       }
 
-      if (data?.warnings || photoError) {
-        // The artboard's advisory lives on this form, and warnings are not a
-        // failure: stay here with the success and the notice side by side.
-        setCreated({ member: data, warnings: data?.warnings, photoError })
-      } else {
-        navigate('/members', {
-          state: {
-            created: {
-              name: `${data.first_name} ${data.last_name}`,
-              document: data.document_number,
-            },
-          },
-        })
-      }
+      const finalOutcome = photoError ? { ...outcome, photoError } : outcome
+      setCreated(finalOutcome)
+      navigate(`/members/${data.id}`, {
+        state: { created: finalOutcome },
+        replace: true,
+      })
     } catch (error) {
       const data = error.data
       if (data && typeof data === 'object') {
@@ -211,30 +164,11 @@ export default function MemberNew() {
     }
   }
 
-  const warning = created?.warnings?.phone
-  const phoneWarning = Array.isArray(warning) ? warning.join(' ') : warning
-
   return (
     <PageShell title="Nuevo socio">
       <p className="-mt-2 text-meta text-muted">
         Alta de socio · todo obligatorio excepto la foto
       </p>
-
-      {created && (
-        <div
-          role="status"
-          className="mt-group flex flex-wrap items-start gap-stack rounded-control border border-line-strong bg-panel-2 p-stack text-meta text-text-2"
-        >
-          <span>
-            <b className="font-semibold text-text">Socio creado:</b>{' '}
-            {created.member.first_name} {created.member.last_name}
-            {created.photoError && ` · ${created.photoError}`}
-          </span>
-          <Link to="/members" className={`${ghostButton} ml-auto`}>
-            Ver el listado
-          </Link>
-        </div>
-      )}
 
       {formError && (
         <p role="alert" className="mt-group text-meta text-danger">
@@ -242,7 +176,10 @@ export default function MemberNew() {
         </p>
       )}
 
-      <form onSubmit={submit} noValidate className="mt-group">
+      {created ? (
+        <MemberCreatedNotice created={created} />
+      ) : (
+        <form onSubmit={submit} noValidate className="mt-group">
         {/* S21 — photo is optional and goes to its own endpoint after create. */}
         <section
           aria-labelledby="members-photo-title"
@@ -454,14 +391,6 @@ export default function MemberNew() {
           </div>
         </section>
 
-        {phoneWarning && (
-          <Advisory>
-            Ya existe otro socio con el teléfono{' '}
-            <b className="font-mono font-semibold text-text">{form.phone}</b>: puede
-            ser un familiar. Se avisa, pero <b>no bloquea el alta</b>.
-          </Advisory>
-        )}
-
         {/* S19 — four required fields in one elevated group, not four loose
             controls. The select reuses Field's label/border/error contract. */}
         <section
@@ -556,10 +485,10 @@ export default function MemberNew() {
         <div className="mt-group flex flex-wrap items-center gap-stack">
           <button
             type="submit"
-            disabled={busy || Boolean(created)}
+            disabled={busy}
             className="min-h-[36px] rounded-control bg-accent px-inset py-tight text-body font-semibold text-accent-ink transition-colors hover:bg-accent-hover disabled:opacity-45"
           >
-            {busy ? 'Guardando…' : created ? 'Socio guardado' : 'Guardar socio'}
+            {busy ? 'Guardando…' : 'Guardar socio'}
           </button>
           <Link
             to="/members"
@@ -571,7 +500,8 @@ export default function MemberNew() {
             Guardar no crea membresía: eso se hace desde el socio guardado.
           </span>
         </div>
-      </form>
+        </form>
+      )}
     </PageShell>
   )
 }
