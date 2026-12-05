@@ -16,9 +16,14 @@ import { MEMBER_WRITE_ROLES } from '../sections.js'
 const PAGE_SIZE = 15
 
 // One pluralization decision for the two counts a person sees: the results
-// line and the paginator. The `PAGE_SIZE` line stays plural (S1).
+// line agrees both noun and verb, the paginator uses the noun only (S4).
+// The `PAGE_SIZE` line stays plural (S1).
 function memberCount(count) {
-  return `${count} ${count === 1 ? 'socio' : 'socios'}`
+  const singular = count === 1
+  return {
+    label: `${count} ${singular ? 'socio' : 'socios'}`,
+    results: `${count} ${singular ? 'socio coincide' : 'socios coinciden'}`,
+  }
 }
 
 function pageNumberOf(url) {
@@ -150,6 +155,7 @@ export default function Members() {
   }
 
   const results = state.kind === 'results' ? state.data : null
+  const countCopy = results ? memberCount(results.count) : null
   const page = state.kind === 'results' ? state.page : 1
   const totalPages = results ? Math.ceil(results.count / PAGE_SIZE) : 0
 
@@ -189,9 +195,7 @@ export default function Members() {
       )}
 
       {results && (
-        <p className="-mt-2 font-mono text-meta text-muted">
-          {memberCount(results.count)} coinciden
-        </p>
+        <p className="-mt-2 font-mono text-meta text-muted">{countCopy.results}</p>
       )}
 
       <div className="flex flex-wrap items-start gap-stack border-b border-line bg-bg px-stack py-stack md:px-section">
@@ -423,7 +427,7 @@ export default function Members() {
           >
             <span>
               <span className="font-semibold text-text">
-                {memberCount(results.count)} · página {page} de {totalPages}
+                {countCopy.label} · página {page} de {totalPages}
               </span>{' '}
               · {PAGE_SIZE} socios por página
             </span>

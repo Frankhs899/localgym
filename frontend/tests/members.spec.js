@@ -238,9 +238,7 @@ test('S1 · a search renders the returned rows and their contact data', async ({
   expect(seen).toContain('?q=ar')
 })
 
-test('S1 · the listing says "1 socio" when a single member matches', async ({
-  page,
-}) => {
+test('S4 · the single-result line reads "1 socio coincide"', async ({ page }) => {
   await boot(page)
   await stubMembers(page, ({ respond }) =>
     respond(envelope([member(1)], { count: 1 })),
@@ -248,11 +246,12 @@ test('S1 · the listing says "1 socio" when a single member matches', async ({
 
   await page.goto('/members')
   await openSearch(page).fill('único')
-  await expect(page.getByText('1 socio coinciden', { exact: true })).toBeVisible()
+  await expect(page.getByText('1 socio coincide', { exact: true })).toBeVisible()
   await expect(
     page.getByText('1 socio · página 1 de 1', { exact: true }),
   ).toBeVisible()
   await expect(page.getByText('1 socios coinciden', { exact: true })).toHaveCount(0)
+  await expect(page.getByText('1 socio coinciden', { exact: true })).toHaveCount(0)
 })
 
 test('S1 · the listing says "N socios" when several members match', async ({
