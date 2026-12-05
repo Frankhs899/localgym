@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { useLocation, useNavigate } from 'react-router'
+import { useLocation, useNavigate, useSearchParams } from 'react-router'
 import { api } from '../api.js'
 import { useAuth } from '../auth-context.js'
 import PageShell from '../components/PageShell.jsx'
@@ -14,6 +14,12 @@ import { MEMBER_WRITE_ROLES } from '../sections.js'
 // member's ficha; the edit and baja controls live on that screen.
 
 const PAGE_SIZE = 15
+
+// One pluralization decision for the two counts a person sees: the results
+// line and the paginator. The `PAGE_SIZE` line stays plural (S1).
+function memberCount(count) {
+  return `${count} ${count === 1 ? 'socio' : 'socios'}`
+}
 
 function pageNumberOf(url) {
   if (!url) {
@@ -73,10 +79,18 @@ export default function Members() {
   const navigate = useNavigate()
   const { state: locationState } = useLocation()
   const created = locationState?.created
-  const [query, setQuery] = useState('')
+  const [searchParams, setSearchParams] = useSearchParams()
+  const urlQuery = searchParams.get('q') ?? ''
+  // Typed values and page links are keyed to the URL they belong to: when the
+  // URL changes (boot, F5, shared link, back/forward, submit) it wins without a
+  // state-setting effect, so a hydrated boot fetches exactly once (S2/S3).
+  const [typed, setTyped] = useState(null)
+  const query = typed?.urlQuery === urlQuery ? typed.value : urlQuery
   // `null` means "the first page of this query"; a string is a `next`/`previous`
   // URL handed back by the API, never a page number invented by the client.
-  const [pageUrl, setPageUrl] = useState(null)
+  const [pageRequest, setPageRequest] = useState(null)
+  const pageUrl = pageRequest?.urlQuery === urlQuery ? pageRequest.url : null
+
   // The term travels with each answer so a late response for an old query can
   // never repaint the current one. `empty` and `loading` are derived, not state
   // set from an effect: no unfiltered request at boot, on whitespace or after
@@ -113,13 +127,26 @@ export default function Members() {
   }, [term, pageUrl])
 
   function edit(event) {
-    setQuery(event.target.value)
-    setPageUrl(null)
+    setTyped({ urlQuery, value: event.target.value })
+    setPageRequest(null)
   }
 
   function clear() {
-    setQuery('')
-    setPageUrl(null)
+    setTyped({ urlQuery, value: '' })
+    setPageRequest(null)
+  }
+
+  function goToPage(url) {
+    setPageRequest({ urlQuery, url })
+  }
+
+  // Only the search form writes `q`; typing and pagination do not touch the
+  // URL. An empty or whitespace-only submit drops `q` and fetches nothing.
+  function submit(event) {
+    event.preventDefault()
+    const submitted = query.trim()
+    setPageRequest(null)
+    setSearchParams(submitted ? { q: submitted } : {})
   }
 
   const results = state.kind === 'results' ? state.data : null
@@ -163,22 +190,24 @@ export default function Members() {
 
       {results && (
         <p className="-mt-2 font-mono text-meta text-muted">
-          {results.count} socios coinciden
+          {memberCount(results.count)} coinciden
         </p>
       )}
 
       <div className="flex flex-wrap items-start gap-stack border-b border-line bg-bg px-stack py-stack md:px-section">
         <div className="min-w-[240px] max-w-[420px] flex-1 basis-full md:basis-[340px]">
-          <Field
-            id="members-q"
-            label="Buscar socios"
-            type="search"
-            placeholder="Nombre, apellidos o documento"
-            autoComplete="off"
-            inputMode="search"
-            value={query}
-            onChange={edit}
-          />
+          <form role="search" onSubmit={submit}>
+            <Field
+              id="members-q"
+              label="Buscar socios"
+              type="search"
+              placeholder="Nombre, apellidos o documento"
+              autoComplete="off"
+              inputMode="search"
+              value={query}
+              onChange={edit}
+            />
+          </form>
           <p className="mt-tight text-meta text-muted max-[700px]:sr-only">
             Ignora acentos y mayúsculas · sin búsqueda no hay resultados
           </p>
@@ -394,14 +423,14 @@ export default function Members() {
           >
             <span>
               <span className="font-semibold text-text">
-                {results.count} socios · página {page} de {totalPages}
+                {memberCount(results.count)} · página {page} de {totalPages}
               </span>{' '}
               · {PAGE_SIZE} socios por página
             </span>
             <div className="ml-auto flex gap-tight max-[700px]:ml-0">
               <PageButton
                 disabled={!results.previous}
-                onClick={() => setPageUrl(results.previous)}
+                onClick={() => goToPage(results.previous)}
               >
                 ‹ Anterior
               </PageButton>
@@ -411,7 +440,7 @@ export default function Members() {
                     key={number}
                     current={number === page}
                     onClick={() =>
-                      setPageUrl(`/api/members/?q=${encodeURIComponent(term)}&page=${number}`)
+                      goToPage(`/api/members/?q=${encodeURIComponent(term)}&page=${number}`)
                     }
                   >
                     {number}
@@ -420,7 +449,7 @@ export default function Members() {
               )}
               <PageButton
                 disabled={!results.next}
-                onClick={() => setPageUrl(results.next)}
+                onClick={() => goToPage(results.next)}
               >
                 Siguiente ›
               </PageButton>

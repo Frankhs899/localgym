@@ -101,6 +101,105 @@ test('S20 · an empty or whitespace-only query shows the type-to-search state an
   expect(calls).toEqual([])
 })
 
+test('S2 · booting with q in the URL hydrates the search with one request', async ({
+  page,
+}) => {
+  const calls = []
+  await boot(page)
+  await stubMembers(page, ({ url, respond }) => {
+    calls.push(url.search)
+    respond(envelope([member(7, { first_name: 'Pedro', last_name: 'Pérez' })]))
+  })
+
+  await page.goto('/members?q=perez')
+  await expect(openSearch(page)).toHaveValue('perez')
+  await expect(page.locator('tbody tr')).toHaveCount(1)
+  await expect(page.locator('tbody tr').first()).toContainText('Pedro Pérez')
+  expect(calls).toEqual(['?q=perez'])
+})
+
+test('S2 · an empty q in the URL fetches nothing and shows the type-to-search state', async ({
+  page,
+}) => {
+  const calls = []
+  await boot(page)
+  await stubMembers(page, ({ route, respond }) => {
+    calls.push(route.request().url())
+    respond(envelope([]))
+  })
+
+  await page.goto('/members?q=')
+  await expect(openSearch(page)).toHaveValue('')
+  await expect(page.getByRole('heading', { name: 'Escribí para buscar' })).toBeVisible()
+  await expect(page.getByRole('table')).toHaveCount(0)
+  expect(calls).toEqual([])
+})
+
+test('S3 · a whitespace-only q in the URL is shown but fetches nothing', async ({
+  page,
+}) => {
+  const calls = []
+  await boot(page)
+  await stubMembers(page, ({ route, respond }) => {
+    calls.push(route.request().url())
+    respond(envelope([]))
+  })
+
+  await page.goto('/members?q=%20%20%20')
+  await expect(openSearch(page)).toHaveValue('   ')
+  await expect(page.getByRole('heading', { name: 'Escribí para buscar' })).toBeVisible()
+  await expect(page.getByRole('table')).toHaveCount(0)
+  expect(calls).toEqual([])
+})
+
+test('S2 · typing leaves the URL alone and Enter writes the submitted q once', async ({
+  page,
+}) => {
+  const calls = []
+  await boot(page)
+  await stubMembers(page, ({ url, respond }) => {
+    calls.push(url.search)
+    respond(envelope([member(7, { first_name: 'Pedro', last_name: 'Pérez' })]))
+  })
+
+  await page.goto('/members')
+  await openSearch(page).fill('perez')
+  await expect(page.locator('tbody tr').first()).toContainText('Pedro Pérez')
+  expect(new URL(page.url()).search).toBe('')
+  expect(calls).toEqual(['?q=perez'])
+
+  await openSearch(page).press('Enter')
+  await expect(page).toHaveURL(/\?q=perez$/)
+  await expect(openSearch(page)).toHaveValue('perez')
+  expect(calls).toEqual(['?q=perez'])
+})
+
+test('S2 · back and forward restore the search carried by the URL', async ({ page }) => {
+  const calls = []
+  await boot(page)
+  await stubMembers(page, ({ url, respond }) => {
+    calls.push(url.search)
+    respond(envelope([member(7, { first_name: 'Pedro', last_name: 'Pérez' })]))
+  })
+
+  await page.goto('/members?q=perez')
+  await expect(page.locator('tbody tr').first()).toContainText('Pedro Pérez')
+  await page.getByRole('link', { name: 'Membresías' }).click()
+  await expect(
+    page.getByText('Las pantallas de membresías estarán disponibles próximamente.'),
+  ).toBeVisible()
+
+  await page.goBack()
+  await expect(openSearch(page)).toHaveValue('perez')
+  await expect(page.locator('tbody tr').first()).toContainText('Pedro Pérez')
+  expect(calls).toEqual(['?q=perez', '?q=perez'])
+
+  await page.goForward()
+  await expect(
+    page.getByText('Las pantallas de membresías estarán disponibles próximamente.'),
+  ).toBeVisible()
+})
+
 test('S1 · a search renders the returned rows and their contact data', async ({ page }) => {
   const seen = []
   await boot(page)
@@ -137,6 +236,39 @@ test('S1 · a search renders the returned rows and their contact data', async ({
   await expect(rows.nth(1)).toContainText('452318')
   await expect(page.getByText('16 socios coinciden')).toBeVisible()
   expect(seen).toContain('?q=ar')
+})
+
+test('S1 · the listing says "1 socio" when a single member matches', async ({
+  page,
+}) => {
+  await boot(page)
+  await stubMembers(page, ({ respond }) =>
+    respond(envelope([member(1)], { count: 1 })),
+  )
+
+  await page.goto('/members')
+  await openSearch(page).fill('único')
+  await expect(page.getByText('1 socio coinciden', { exact: true })).toBeVisible()
+  await expect(
+    page.getByText('1 socio · página 1 de 1', { exact: true }),
+  ).toBeVisible()
+  await expect(page.getByText('1 socios coinciden', { exact: true })).toHaveCount(0)
+})
+
+test('S1 · the listing says "N socios" when several members match', async ({
+  page,
+}) => {
+  await boot(page)
+  await stubMembers(page, ({ respond }) =>
+    respond(envelope([member(1)], { count: 23 })),
+  )
+
+  await page.goto('/members')
+  await openSearch(page).fill('varios')
+  await expect(page.getByText('23 socios coinciden', { exact: true })).toBeVisible()
+  await expect(
+    page.getByText('23 socios · página 1 de 2', { exact: true }),
+  ).toBeVisible()
 })
 
 test('S27 · the state is its own badge, never text concatenated into the cell', async ({
