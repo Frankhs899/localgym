@@ -533,3 +533,88 @@ test('S8-S19 · a failed field save keeps the typed values and shows the error o
   await expect(dataRow(page, 'Estado').locator('dd span')).toHaveText('Activo')
   await expect(dataRow(page, 'Teléfono')).toContainText('3174082936')
 })
+
+test('S1/S4 · emptying the email sends an empty PATCH and the card shows a dash', async ({
+  page,
+}) => {
+  const patches = []
+  await boot(page)
+  await stubDetail(page, member(42), patches, member(42, { email: '' }))
+  await stubPhoto(page, { getStatus: 404 })
+
+  await openDetail(page)
+  await startEdit(page)
+  const email = page.locator('#member-detail-email')
+  await expect(email).toHaveValue('juana.pinzon@gmail.com')
+  await email.fill('')
+  await page.getByRole('button', { name: 'Guardar cambios' }).click()
+
+  await expect(page.getByRole('button', { name: 'Editar datos' })).toBeVisible()
+  await expect(page.getByRole('status').filter({ hasText: 'Datos guardados.' })).toBeVisible()
+  await expect(dataRow(page, 'Correo').locator('dd')).toHaveText('—')
+  expect(patches).toHaveLength(1)
+  expect(patches[0].method).toBe('PATCH')
+  expect(patches[0].json).toHaveProperty('email', '')
+})
+
+test('S3/S4 · a whitespace-only email is sent as an empty string', async ({ page }) => {
+  const patches = []
+  await boot(page)
+  await stubDetail(page, member(42), patches, member(42, { email: '' }))
+  await stubPhoto(page, { getStatus: 404 })
+
+  await openDetail(page)
+  await startEdit(page)
+  const email = page.locator('#member-detail-email')
+  await email.fill('   ')
+  await expect(email).toHaveValue('')
+  await page.getByRole('button', { name: 'Guardar cambios' }).click()
+
+  await expect(dataRow(page, 'Correo').locator('dd')).toHaveText('—')
+  expect(patches).toHaveLength(1)
+  expect(patches[0].json).toHaveProperty('email', '')
+})
+
+test('S4 · a valid email still saves and appears on the card', async ({ page }) => {
+  const patches = []
+  const saved = member(42, { email: 'nueva.pinzon@example.com' })
+  await boot(page)
+  await stubDetail(page, member(42), patches, saved)
+  await stubPhoto(page, { getStatus: 404 })
+
+  await openDetail(page)
+  await startEdit(page)
+  await page.locator('#member-detail-email').fill('nueva.pinzon@example.com')
+  await page.getByRole('button', { name: 'Guardar cambios' }).click()
+
+  await expect(page.getByRole('button', { name: 'Editar datos' })).toBeVisible()
+  await expect(dataRow(page, 'Correo').locator('dd')).toHaveText('nueva.pinzon@example.com')
+  expect(patches).toHaveLength(1)
+  expect(patches[0].json).toHaveProperty('email', 'nueva.pinzon@example.com')
+})
+
+test('S4 · a backend email error marks the field and shows no saved banner', async ({
+  page,
+}) => {
+  const patches = []
+  await boot(page)
+  await stubDetailError(page, patches, 400, {
+    email: ['Introduzca una dirección de correo electrónico válida.'],
+  })
+  await stubPhoto(page, { getStatus: 404 })
+
+  await openDetail(page)
+  await startEdit(page)
+  const email = page.locator('#member-detail-email')
+  await email.fill('correo-invalido')
+  await page.getByRole('button', { name: 'Guardar cambios' }).click()
+
+  const error = page.locator('#member-detail-email-error')
+  await expect(error).toHaveText('Introduzca una dirección de correo electrónico válida.')
+  expect(await email.getAttribute('aria-invalid')).toBe('true')
+  expect(await email.getAttribute('aria-describedby')).toBe('member-detail-email-error')
+  await expect(page.getByRole('status').filter({ hasText: 'Datos guardados.' })).toHaveCount(0)
+  await expect(page.getByRole('button', { name: 'Guardar cambios' })).toBeVisible()
+  expect(patches).toHaveLength(1)
+  expect(patches[0].json).toHaveProperty('email', 'correo-invalido')
+})

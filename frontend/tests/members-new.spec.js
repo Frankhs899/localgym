@@ -340,3 +340,21 @@ test('S24 · a role allowed to write reaches every section of the form', async (
   await expect(page.locator('input[type="file"]')).toHaveCount(1)
   await expect(page.getByRole('button', { name: 'Guardar socio' })).toBeVisible()
 })
+
+test('S4 · creating without email still omits the key from the POST', async ({ page }) => {
+  const posted = []
+  await boot(page)
+  await stubCreate(page, ({ route, respond }) => {
+    posted.push(route.request().postDataJSON())
+    respond(createdMember({ email: '' }))
+  })
+
+  await openForm(page)
+  await fillForm(page, { ...VALID, email: '' })
+  await page.getByRole('button', { name: 'Guardar socio' }).click()
+
+  await expect(page).toHaveURL(/\/members$/)
+  await expect(page.getByRole('status')).toContainText('Socio creado')
+  expect(posted).toHaveLength(1)
+  expect(posted[0]).not.toHaveProperty('email')
+})

@@ -307,9 +307,6 @@ export default function MemberDetail() {
     setSaving(true)
     try {
       const payload = { ...form }
-      if (!payload.email.trim()) {
-        delete payload.email
-      }
       // Only admin sends the document: the backend gates a *change*, and the
       // other roles do not even get an editable control (S14/S23).
       if (!canEditDocument) {
