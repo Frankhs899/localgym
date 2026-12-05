@@ -5,6 +5,7 @@ log records, not the processing module's internals. MEDIA_ROOT is a fresh
 system-temp directory for each test, as in test_photos.py.
 """
 
+import threading
 from unittest.mock import patch
 
 from apps.members.tests.test_photos import PhotoApiTestCase, image_bytes, stored_image
@@ -68,3 +69,22 @@ class PhotoLoggingTests(PhotoApiTestCase):
 
         self.assertEqual(response.status_code, 400)
         self.assertEqual(self.media_files(), [])
+
+    def test_s3_a_busy_upload_emits_one_warning_and_keeps_the_keyed_503(self):
+        from apps.members import photos
+
+        with patch.object(
+            photos, 'PROCESSING_SLOTS', threading.BoundedSemaphore(0)
+        ), patch.object(photos, 'PROCESSING_WAIT_SECONDS', 0.01):
+            with self.assertLogs('apps.members.photos', level='WARNING') as captured:
+                response = self.upload(image_bytes(size=(120, 100)), name='busy.png')
+
+        self.assertEqual(response.status_code, 503)
+        self.assertEqual(response.json(), {'photo': [photos.PHOTO_BUSY_MESSAGE]})
+        self.assertIn(photos.PHOTO_BUSY_MESSAGE.encode('utf-8'), response.content)
+        self.assertEqual(len(captured.records), 1)
+        record = captured.records[0]
+        self.assertEqual(record.levelname, 'WARNING')
+        message = record.getMessage()
+        self.assertIn(f'member_id={self.member.pk}', message)
+        self.assertIn('espera_segundos=0.01', message)

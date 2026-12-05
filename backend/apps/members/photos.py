@@ -7,11 +7,15 @@ reach storage; the previous file is left unreferenced for the startup sweep (S3)
 """
 
 import logging
+import os
 import time
 import warnings
+from contextlib import contextmanager
 from io import BytesIO
+from pathlib import Path
 from threading import BoundedSemaphore
 
+from django.conf import settings
 from django.core.files.base import ContentFile
 from django.core.files.storage import default_storage
 from django.db import transaction
@@ -32,6 +36,10 @@ METADATA_INFO_KEYS = ('exif', 'Raw profile type exif', 'xmp', 'XML:com.adobe.xmp
 # work instead of letting simultaneous requests exhaust RAM (S2).
 PROCESSING_SLOTS = BoundedSemaphore(2)
 PROCESSING_WAIT_SECONDS = 10
+# The mark lives outside the swept photo directory so a separate sweep process
+# can see it. The age cap also reclaims a mark whose PID was reused (S1).
+UPLOAD_MARK_DIRECTORY = '.photo-uploads'
+UPLOAD_MARK_MAX_AGE_SECONDS = 15 * 60
 logger = logging.getLogger(__name__)
 SLOW_PROCESSING_SECONDS = 2.0
 
@@ -71,6 +79,11 @@ def process_photo(raw, member_id=None):
         raise PhotoError(UPLOAD_TOO_LARGE_MESSAGE)
 
     if not PROCESSING_SLOTS.acquire(timeout=PROCESSING_WAIT_SECONDS):
+        logger.warning(
+            'servidor ocupado member_id=%s espera_segundos=%s',
+            member_id,
+            PROCESSING_WAIT_SECONDS,
+        )
         raise PhotoBusyError(PHOTO_BUSY_MESSAGE)
     try:
         with warnings.catch_warnings():
@@ -137,20 +150,100 @@ def process_photo(raw, member_id=None):
         PROCESSING_SLOTS.release()
 
 
+def upload_mark_path(stored_name):
+    """One mark per stored name, outside the directory the sweep scans (S1)."""
+    return Path(settings.MEDIA_ROOT) / UPLOAD_MARK_DIRECTORY / f'{stored_name}.uploading'
+
+
+def _reclaim_mark(marker):
+    try:
+        marker.unlink(missing_ok=True)
+    except OSError:
+        pass
+
+
+def pid_is_alive(pid):
+    """Check liveness without sending a signal, which would kill on Windows."""
+    if os.name == 'nt':
+        import ctypes
+        from ctypes import wintypes
+
+        kernel32 = ctypes.WinDLL('kernel32', use_last_error=True)
+        kernel32.OpenProcess.argtypes = [wintypes.DWORD, wintypes.BOOL, wintypes.DWORD]
+        kernel32.OpenProcess.restype = wintypes.HANDLE
+        kernel32.CloseHandle.argtypes = [wintypes.HANDLE]
+        kernel32.GetExitCodeProcess.argtypes = [
+            wintypes.HANDLE,
+            ctypes.POINTER(wintypes.DWORD),
+        ]
+        # PROCESS_QUERY_LIMITED_INFORMATION: no termination right is requested.
+        handle = kernel32.OpenProcess(0x1000, False, pid)
+        if not handle:
+            # An unopenable handle (e.g. a lower-integrity sweep) must not be
+            # read as death: a live mark may still be protecting a file. The
+            # age cap bounds this conservative keep (S1).
+            return True
+        try:
+            exit_code = wintypes.DWORD()
+            ok = kernel32.GetExitCodeProcess(handle, ctypes.byref(exit_code))
+            return bool(ok) and exit_code.value == 259  # STILL_ACTIVE
+        finally:
+            kernel32.CloseHandle(handle)
+    try:
+        os.kill(pid, 0)
+    except ProcessLookupError:
+        return False
+    except PermissionError:
+        return True
+    return True
+
+
+@contextmanager
+def mark_upload_in_flight(stored_name):
+    """Visible from before the save until the row commits, across processes (S1)."""
+    marker = upload_mark_path(stored_name)
+    marker.parent.mkdir(parents=True, exist_ok=True)
+    marker.write_text(str(os.getpid()), encoding='ascii')
+    try:
+        yield
+    finally:
+        _reclaim_mark(marker)
+
+
+def upload_is_in_flight(stored_name):
+    """True only while a live, recent uploader owns the mark (S1)."""
+    marker = upload_mark_path(stored_name)
+    if not marker.is_file():
+        return False
+    try:
+        pid = int(marker.read_text(encoding='ascii').strip())
+        recent = time.time() - marker.stat().st_mtime < UPLOAD_MARK_MAX_AGE_SECONDS
+    except (OSError, ValueError):
+        # An unreadable mark cannot pin the file forever.
+        _reclaim_mark(marker)
+        return False
+    if pid_is_alive(pid) and recent:
+        return True
+    # The uploader died (or its PID was reused long afterwards): reclaim the
+    # mark so this file becomes collectable again.
+    _reclaim_mark(marker)
+    return False
+
+
 def replace_member_photo(member, encoded, actor):
     """Store the new JPEG first and commit the row; the sweep owns old files (S3)."""
-    stored_name = default_storage.save(
-        member_photo_path(member, 'processed.jpg'), ContentFile(encoded)
-    )
-    try:
-        with transaction.atomic():
-            member.photo = stored_name
-            member.updated_by = actor
-            member.save(update_fields=['photo', 'updated_by', 'updated_at'])
-    except Exception:
-        # A failed database write must not leave an unreferenced file behind.
-        # This deletes the file stored by this request, not the previous one.
-        default_storage.delete(stored_name)
-        raise
+    intended_name = member_photo_path(member, 'processed.jpg')
+    with mark_upload_in_flight(intended_name):
+        stored_name = default_storage.save(intended_name, ContentFile(encoded))
+        try:
+            with transaction.atomic():
+                member.photo = stored_name
+                member.updated_by = actor
+                member.save(update_fields=['photo', 'updated_by', 'updated_at'])
+        except Exception:
+            # A failed database write must not leave an unreferenced file behind.
+            # This deletes the file stored by this request, not the previous one.
+            default_storage.delete(stored_name)
+            raise
     # The previous file stays on disk unreferenced: only the sweep deletes it.
     return stored_name
