@@ -26,6 +26,27 @@ Only `frontend/src/pages/Members.jsx` and its probes move. `PAGE_SIZE` stays 15 
 **S4 — Verb agreement on the single-result copy (owner decision, 2026-12-05).**
 The rendered results line pairs a singular noun with a plural verb after S1 (`1 socio coinciden`). The owner decided to fix it before the PR: with one result the line reads `1 socio coincide`, and with any other count `N socios coinciden`. The paginator keeps S1's shape and carries no verb (`1 socio · página 1 de 1` / `N socios · página …`). One owner decides both inflections; no second ad-hoc conditional.
 
+## Specs — unit C (H4 + H5, `MemberNew.jsx` and `MemberDetail.jsx`)
+
+**S5 — H4, the "required" copy is written by the client (issue #72, verbatim).**
+> **Dónde:** `frontend/src/pages/MemberNew.jsx:136-146` filtra los campos vacíos y escribe el literal `'Este dato es obligatorio.'` **sin llamar a la API**; el formulario es `noValidate` (`:245`). Verificado: submit vacío = 9 mensajes en el cliente y cero requests.
+>
+> Rompe la regla del repo de que **la copia visible la escribe el backend**: hoy hay copy de validación viviendo en React, y si la regla cambia, ese texto se queda atrás sin que nadie lo note.
+>
+> **Decisión:** matar el pre-chequeo; el submit va siempre a la API y DRF escribe la copia. `noValidate` se queda (la validación nativa del navegador traería el copy del sistema operativo). Antes de implementar, verificar que el catálogo `es` de DRF diga lo mismo que el texto actual; si no coincide, se acepta el texto de DRF.
+>
+> **Aceptación:** submit vacío = **una** request y los mensajes del backend en los campos correctos.
+
+**S6 — H5, two different endings after a create (issue #72, verbatim).**
+> **Dónde:** `MemberNew.jsx:176-190`: con `warnings` (teléfono duplicado) o error de foto se queda en el formulario con un banner; sin nada de eso navega a `/members` con **otro** banner. Dos destinos y dos copias para el mismo hecho.
+>
+> **Decisión:** siempre a la **ficha del socio recién creado** (`MemberDetail` ya existe). La copia de éxito y el advisory pasan a **un componente compartido**.
+>
+> **Aceptación:** los tres caminos (sin aviso, con `warnings.phone`, con foto fallida) terminan en la misma pantalla, con la misma copia de éxito y el advisory cuando corresponde.
+
+**S7 — Fences for unit C.**
+Only `MemberNew.jsx`, `MemberDetail.jsx`, one new shared component under `frontend/src/components/` and the two probe files move. No backend change: the DRF `es` catalog already owns the copy. `noValidate` stays. The photo lifecycle is untouched. No geometry is redrawn: the banner and the advisory reuse the existing tokens and patterns. The `created` banner that `Members.jsx` still renders becomes unreachable after S6; deleting it is an accepted follow-up, not part of this unit.
+
 ## Tasks — unit A
 
 | ID | Specs | Task | Commit |
@@ -34,6 +55,14 @@ The rendered results line pairs a singular noun with a plural verb after S1 (`1 
 | T2 | S2 | RED then GREEN: `q` is read from the URL on mount and when the URL changes (F5, shared links, back/forward), written only on submit, and an empty or whitespace-only value fires no request | `fix(members): keep the search in the URL and hydrate it (#72)` |
 | T3 | S1, S2, S3 | PRESERVE: `pnpm lint` and `pnpm test` from `frontend/`; the existing empty-query, no-matches and failed-request probes keep their verdicts | same as T2 |
 | T4 | S4 | RED then GREEN: the single-result line reads `1 socio coincide` and multi-result reads `N socios coinciden`; the paginator keeps no verb | `fix(members): agree the verb with the single-count copy (#72)` |
+
+## Tasks — unit C
+
+| ID | Specs | Task | Commit |
+|---|---|---|---|
+| T5 | S5 | RED then GREEN: the empty submit sends one request and renders the backend's per-field messages; the client-side literal disappears | `fix(members): let the backend write the required-field copy (#72)` |
+| T6 | S6 | RED then GREEN: all three create endings land on the new member's card with the same success copy, plus the advisory when the phone was duplicated | `fix(members): land every create on the new member's card (#72)` |
+| T7 | S5, S6, S7 | PRESERVE: `pnpm lint` and `pnpm test` from `frontend/`; the existing create, detail, role and design probes keep their verdicts | same as T6 |
 
 ## Log
 
@@ -46,3 +75,7 @@ The rendered results line pairs a singular noun with a plural verb after S1 (`1 
 **L4** — Outcome (2026-12-05).T1 RED: `pnpm exec playwright test tests/members.spec.js -g "the listing says"` → `1 failed / 1 passed` (`S1 · the listing says "1 socio" when a single member matches`). T2 RED: `-g "q in the URL|empty q|whitespace-only q|typing leaves|back and forward"` → `4 failed / 2 passed` (hydration `toHaveValue` empty, whitespace `q` empty, submit not writing the URL, back/forward with no rows). Both GREEN afterwards. Two implementation attempts were rejected and replaced: the first hydrated from an effect and `pnpm lint` refused it (`react-hooks/set-state-in-effect`), the second produced a duplicate `?q=perez` request on Enter; the final URL-keyed derived state fixes both. `pnpm test`: `51 passed`; the parent re-ran it: `51 passed (12.9s)`. Commits `30d3e32` (this document) and `937d67b` (source plus probes). Deviation from the task table: T1 and T2 landed in one commit because their probes share the file and a test-only intermediate commit would not build; the table's two messages collapse into `fix(members): pluralize the count and hydrate the search from the URL (#72)`. Native `assess` over `3e258b2..937d67b`: risk medium, `reviewDue: false` (`under_budget`), no independent verifier.
 
 **L5** — Owner decision after the headed verification, verbatim: «Arreglar el verbo y después el PR». The finding that triggered it: the listing rendered `1 socio coinciden`, reported by the verifier and confirmed in `.playwright-cli/probe/screens/unit-a/01-un-socio.png`. S4 records the resulting copy contract and reopens only T4.
+
+**L6** — Owner instruction (2026-12-05), verbatim: «haz el merge de #74 y arranca con C, tambien delega el verify con el servidor y las credenciales preparados por ti en el navegador para comprobar que los cambios cumplen con lo requerido.». PR #74 merged into dev as **047152e**; the push CI on that merge commit is green (backend ruff + Django tests 1m7s, frontend 51 probes). Unit C branches from it.
+
+**L7** — Owner decision, verbatim: «Alinear el stub primero y después PR». The S5 probe stub now returns the copy the serializer really produces for an empty form ( on the eight text fields, the date-format message on ), confirmed against . Test-fidelity only: no RED, the probe passed before and after, and the suite stays at 54 passed.
