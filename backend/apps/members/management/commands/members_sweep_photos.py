@@ -5,6 +5,7 @@ from pathlib import Path
 
 from django.conf import settings
 from django.core.management.base import BaseCommand
+from django.db import DatabaseError
 
 from apps.members.models import Member, member_photo_path
 from apps.members.photos import upload_is_in_flight
@@ -54,7 +55,19 @@ class Command(BaseCommand):
                 continue
             # Ask the row for each file: an upload may commit its reference
             # after this command started but before the sweep reaches it (S1).
-            if Member.objects.filter(photo__in=(stored_name, path.name)).exists():
+            try:
+                referenced = Member.objects.filter(
+                    photo__in=(stored_name, path.name)
+                ).exists()
+            except DatabaseError:
+                # A read outage must never delete or abort: keep this file,
+                # report it once, and finish the run normally (S1).
+                kept += 1
+                self.stderr.write(
+                    f'No se pudo leer la referencia de {stored_name}; archivo conservado.'
+                )
+                continue
+            if referenced:
                 kept += 1
                 continue
             try:
