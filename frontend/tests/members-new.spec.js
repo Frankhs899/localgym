@@ -313,8 +313,13 @@ test('S21 · when the photo upload fails the member still exists and the screen 
   expect(calls).toEqual(['create', 'photo'])
 })
 
-// The DRF `es` catalog writes 'Este campo es requerido.', not the old client
-// literal 'Este dato es obligatorio.'. Nine required fields, one request.
+// The empty form posts '' values, so DRF's `es` catalog writes the blank message
+// (and the date-format message for birth_date) — never the old client literal
+// 'Este dato es obligatorio.'. Nine field errors, one request.
+const BLANK_MESSAGE = 'Este campo no puede estar en blanco.'
+const BLANK_DATE_MESSAGE =
+  'Fecha con formato erróneo. Use uno de los siguientes formatos en su lugar: YYYY-MM-DD.'
+
 test('S5 · an empty submit asks the backend once and shows its per-field messages', async ({
   page,
 }) => {
@@ -324,15 +329,15 @@ test('S5 · an empty submit asks the backend once and shows its per-field messag
     posted.push(route.request().postDataJSON())
     respond(
       {
-        first_name: ['Este campo es requerido.'],
-        last_name: ['Este campo es requerido.'],
-        document_number: ['Este campo es requerido.'],
-        birth_date: ['Este campo es requerido.'],
-        phone: ['Este campo es requerido.'],
-        emergency_contact_first_name: ['Este campo es requerido.'],
-        emergency_contact_last_name: ['Este campo es requerido.'],
-        emergency_contact_phone: ['Este campo es requerido.'],
-        emergency_contact_relationship: ['Este campo es requerido.'],
+        first_name: [BLANK_MESSAGE],
+        last_name: [BLANK_MESSAGE],
+        document_number: [BLANK_MESSAGE],
+        birth_date: [BLANK_DATE_MESSAGE],
+        phone: [BLANK_MESSAGE],
+        emergency_contact_first_name: [BLANK_MESSAGE],
+        emergency_contact_last_name: [BLANK_MESSAGE],
+        emergency_contact_phone: [BLANK_MESSAGE],
+        emergency_contact_relationship: [BLANK_MESSAGE],
       },
       400,
     )
@@ -350,12 +355,13 @@ test('S5 · an empty submit asks the backend once and shows its per-field messag
 
   for (const key of Object.keys(INPUTS).filter((key) => key !== 'email')) {
     const errorId = `${INPUTS[key].slice(1)}-error`
-    await expect(page.locator(`#${errorId}`)).toHaveText('Este campo es requerido.')
+    const message = key === 'birth_date' ? BLANK_DATE_MESSAGE : BLANK_MESSAGE
+    await expect(page.locator(`#${errorId}`)).toHaveText(message)
     expect(await page.locator(INPUTS[key]).getAttribute('aria-invalid')).toBe('true')
     expect(await page.locator(INPUTS[key]).getAttribute('aria-describedby')).toBe(errorId)
   }
   await expect(page.locator('#members-emergency-contact-relationship-error')).toHaveText(
-    'Este campo es requerido.',
+    BLANK_MESSAGE,
   )
   await expect(page.getByRole('alert')).toHaveCount(9)
   await expect(page.locator('#members-email-error')).toHaveCount(0)

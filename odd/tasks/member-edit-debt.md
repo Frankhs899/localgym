@@ -77,3 +77,5 @@ Only `MemberNew.jsx`, `MemberDetail.jsx`, one new shared component under `fronte
 **L5** — Owner decision after the headed verification, verbatim: «Arreglar el verbo y después el PR». The finding that triggered it: the listing rendered `1 socio coinciden`, reported by the verifier and confirmed in `.playwright-cli/probe/screens/unit-a/01-un-socio.png`. S4 records the resulting copy contract and reopens only T4.
 
 **L6** — Owner instruction (2026-12-05), verbatim: «haz el merge de #74 y arranca con C, tambien delega el verify con el servidor y las credenciales preparados por ti en el navegador para comprobar que los cambios cumplen con lo requerido.». PR #74 merged into dev as **047152e**; the push CI on that merge commit is green (backend ruff + Django tests 1m7s, frontend 51 probes). Unit C branches from it.
+
+**L7** — Owner decision, verbatim: «Alinear el stub primero y después PR». The S5 probe stub now returns the copy the serializer really produces for an empty form ( on the eight text fields, the date-format message on ), confirmed against . Test-fidelity only: no RED, the probe passed before and after, and the suite stays at 54 passed.
