@@ -334,3 +334,74 @@ call_command('members_sweep_photos', all=True)
         self.assertNotIn('Eliminado: socios/vanished.jpg', output)
         self.assertIn('Eliminado: socios/z_orphan.jpg', output)
         self.assertIn('Archivos revisados: 2, eliminados: 1, conservados: 0.', output)
+
+    def test_s1_a_failed_reference_read_keeps_the_file_and_reports_it(self):
+        from django.db import OperationalError
+
+        locked = self.write_photo('locked.jpg')
+        stdout = io.StringIO()
+        stderr = io.StringIO()
+
+        def fail_filter(*args, **kwargs):
+            raise OperationalError('database is locked')
+
+        with patch.object(Member.objects, 'filter', fail_filter):
+            call_command('members_sweep_photos', stdout=stdout, stderr=stderr)
+
+        self.assertTrue(locked.exists())
+        self.assertNotIn('Eliminado:', stdout.getvalue())
+        lines = stderr.getvalue().splitlines()
+        self.assertEqual(len(lines), 1)
+        self.assertIn('socios/locked.jpg', lines[0])
+        self.assertIn(
+            'Archivos revisados: 1, eliminados: 0, conservados: 1.',
+            stdout.getvalue(),
+        )
+
+    def test_s2_an_out_of_range_mark_is_reclaimed(self):
+        stale = self.write_photo('badpid.jpg')
+        marker = (
+            Path(self.media_temp.name)
+            / '.photo-uploads'
+            / f'{PHOTO_DIRECTORY}/badpid.jpg.uploading'
+        )
+        marker.parent.mkdir(parents=True, exist_ok=True)
+        marker.write_text('1' + '0' * 30, encoding='ascii')
+
+        output = self.sweep(all=True)
+
+        self.assertFalse(stale.exists())
+        self.assertFalse(marker.exists())
+        self.assertIn('Eliminado: socios/badpid.jpg', output)
+
+    def test_s3_a_mark_write_failure_does_not_fail_the_upload(self):
+        from django.core.files.uploadedfile import SimpleUploadedFile
+
+        from apps.members.tests.test_photos import image_bytes
+
+        real_write_text = Path.write_text
+
+        def fail_on_mark(path, *args, **kwargs):
+            if str(path).endswith('.uploading'):
+                raise OSError('read-only media')
+            return real_write_text(path, *args, **kwargs)
+
+        self.login(self.admin)
+        with patch.object(Path, 'write_text', fail_on_mark):
+            with self.assertLogs('apps.members.photos', level='WARNING') as captured:
+                response = self.client.post(
+                    f'/api/members/{self.member.pk}/photo/',
+                    {
+                        'photo': SimpleUploadedFile(
+                            'ok.png', image_bytes(), content_type='image/png'
+                        )
+                    },
+                )
+
+        self.assertEqual(response.status_code, 200)
+        self.member.refresh_from_db()
+        self.assertTrue(self.member.photo)
+        stored_path = Path(settings.MEDIA_ROOT) / self.member.photo.name
+        self.assertTrue(stored_path.is_file())
+        self.assertEqual(len(captured.records), 1)
+        self.assertEqual(captured.records[0].levelname, 'WARNING')

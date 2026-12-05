@@ -40,6 +40,7 @@ PROCESSING_WAIT_SECONDS = 10
 # can see it. The age cap also reclaims a mark whose PID was reused (S1).
 UPLOAD_MARK_DIRECTORY = '.photo-uploads'
 UPLOAD_MARK_MAX_AGE_SECONDS = 15 * 60
+MAX_MARK_PID = (1 << 32) - 1 if os.name == 'nt' else (1 << 31) - 1
 logger = logging.getLogger(__name__)
 SLOW_PROCESSING_SECONDS = 2.0
 
@@ -200,29 +201,44 @@ def pid_is_alive(pid):
 
 @contextmanager
 def mark_upload_in_flight(stored_name):
-    """Visible from before the save until the row commits, across processes (S1)."""
+    """Best-effort cross-process mark; a broken filesystem never fails an upload."""
     marker = upload_mark_path(stored_name)
-    marker.parent.mkdir(parents=True, exist_ok=True)
-    marker.write_text(str(os.getpid()), encoding='ascii')
+    marked = False
+    try:
+        marker.parent.mkdir(parents=True, exist_ok=True)
+        marker.write_text(str(os.getpid()), encoding='ascii')
+        marked = True
+    except OSError:
+        # Unmarked uploads are still protected by the grace window. The
+        # 10-minute bypass is a manual choice; it must not fail every upload.
+        logger.warning(
+            'no se pudo marcar la foto en curso %s; se continua sin marca',
+            stored_name,
+        )
     try:
         yield
     finally:
-        _reclaim_mark(marker)
+        if marked:
+            _reclaim_mark(marker)
 
 
 def upload_is_in_flight(stored_name):
-    """True only while a live, recent uploader owns the mark (S1)."""
+    """True only while a live, recent uploader owns a valid mark (S1/S2)."""
     marker = upload_mark_path(stored_name)
-    if not marker.is_file():
-        return False
     try:
+        if not marker.is_file():
+            return False
         pid = int(marker.read_text(encoding='ascii').strip())
+        if not 0 < pid <= MAX_MARK_PID:
+            raise ValueError('pid fuera de rango')
         recent = time.time() - marker.stat().st_mtime < UPLOAD_MARK_MAX_AGE_SECONDS
-    except (OSError, ValueError):
-        # An unreadable mark cannot pin the file forever.
+        in_flight = pid_is_alive(pid) and recent
+    except Exception:
+        # Unreadable, unparseable or out-of-range marks cannot pin a file
+        # forever: reclaim them exactly like the unreadable-mark case.
         _reclaim_mark(marker)
         return False
-    if pid_is_alive(pid) and recent:
+    if in_flight:
         return True
     # The uploader died (or its PID was reused long afterwards): reclaim the
     # mark so this file becomes collectable again.
