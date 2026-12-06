@@ -47,6 +47,42 @@ The rendered results line pairs a singular noun with a plural verb after S1 (`1 
 **S7 — Fences for unit C.**
 Only `MemberNew.jsx`, `MemberDetail.jsx`, one new shared component under `frontend/src/components/` and the two probe files move. No backend change: the DRF `es` catalog already owns the copy. `noValidate` stays. The photo lifecycle is untouched. No geometry is redrawn: the banner and the advisory reuse the existing tokens and patterns. The `created` banner that `Members.jsx` still renders becomes unreachable after S6; deleting it is an accepted follow-up, not part of this unit.
 
+## Specs — unit B (H3 + H7, backend validators)
+
+**S8 — H3, `emergency_contact_phone` no se valida (issue #72, verbatim).**
+> **Dónde:** no es un olvido de una capa, son tres salteadas de forma consistente:
+>
+> - `backend/apps/members/serializers.py` tiene `validate_phone` y **no** tiene `validate_emergency_contact_phone`.
+> - `backend/apps/members/models.py:137` y `:149` normalizan **solo** `phone`.
+> - `models.py:162-163` valida **solo** `phone` en `clean()`.
+>
+> Verificado: `PATCH` con `"no-es-un-telefono"` devuelve 200 y se guarda.
+>
+> **Decisión:** regla **idéntica al teléfono del socio** (`normalize_phone_number` + `PHONE_PATTERN`), con su mensaje literal en español. **Sin advisory de duplicados**: dos socios pueden compartir contacto de emergencia. La regla va también en `clean()`, que es el camino del admin de Django.
+>
+> **Filas viejas — decisión: no tocar los datos, y aceptar el costo.** Sin backfill ni migración: la basura guardada no dice qué quiso decir la persona y reescribirla es una decisión de negocio sobre datos del gimnasio, irreversible.
+>
+> Consecuencia real, **medida en el navegador** (corrige una lectura anterior de este issue): la ficha reenvía **los 11 campos en cada `PATCH`**, no solo el que se modifica (`MemberDetail.jsx`, `payload = { ...form }`). Con la validación puesta, un socio cuyo `emergency_contact_phone` viejo sea inválido **queda bloqueado en la ficha hasta corregir ese campo**: el 400 aparece junto al campo y la corrección se hace en el momento. El admin de Django se comporta igual, por `clean()`.
+>
+> Alcance medido en la base local (`dev` @ `c3eedc9`): **4 socios** — ids 1 a 4, documentos `345678`, `123456`, `1023456`. Ninguno de los 30 socios de prueba, ninguno real.
+>
+> **Aceptado a conciencia (opción a):** 4 filas de prueba y el mensaje dice exactamente qué corregir. No se agrega lógica condicional para "validar solo si el valor cambió".
+>
+> **Aceptación:** POST/PATCH con cada forma inválida devuelven 400 con el mensaje exacto y **no dejan nada guardado**; la forma válida se guarda normalizada; los límites de la regla están cubiertos. Un socio con el campo en basura responde 400 **nombrando ese campo** (no un error genérico) y no pierde ningún otro dato de la edición.
+
+**S9 — H7, vaciar la fecha de nacimiento dice "formato erróneo" (issue #72, verbatim).**
+> **Dónde:** `backend/apps/members/serializers.py`: `birth_date` es un campo del modelo y DRF lo parsea con `DateField`; una cadena vacía no parsea y cae en el error `invalid`.
+>
+> **Qué se ve:** vaciar el campo y guardar devuelve 400 con **"Fecha con formato erróneo. Use uno de los siguientes formatos en su lugar: YYYY-MM-DD."**, cuando el resto de los campos obligatorios vacíos dicen "Este campo no puede estar en blanco.". Un campo vacío no tiene formato erróneo.
+>
+> **No es pérdida de datos** (el 400 no guarda nada): es copy que culpa a la persona por el formato cuando el dato simplemente falta.
+>
+> **Decisión:** un valor vacío debe responder con el mensaje de obligatorio; el de formato erróneo queda para un valor presente que no parsea (`31/02/1990`).
+>
+> **Aceptación:** `birth_date: ""` devuelve 400 con el mensaje de obligatorio; `birth_date: "no-es-fecha"` sigue devolviendo el de formato; ninguno guarda nada.
+
+**S10 — Fences for unit B.** Only `backend/apps/members/models.py`, `backend/apps/members/serializers.py` and the backend member tests move. The line numbers S8 and S9 quote come from `c3eedc9` and may have shifted: locate the code by symbol, never by line. No migration, no backfill and no data rewrite: the four stored rows stay exactly as they are. `phone` keeps both its rule and its duplicate advisory; H3 adds nothing to the duplicate path, and the two phones stay independent fields. Both messages are literals the repo already produces: the emergency-phone rule reuses the message `validate_phone` already returns, and a missing `birth_date` reuses the blank message the other required fields already render (`Este campo no puede estar en blanco.`). No new copy is invented and no message is translated. The frontend, the design system and the SPA serving are untouched. H7 changes only the wording for a missing value: a present but unparseable date keeps the format message, so `DateField` keeps owning format.
+
 ## Tasks — unit A
 
 | ID | Specs | Task | Commit |
@@ -63,6 +99,14 @@ Only `MemberNew.jsx`, `MemberDetail.jsx`, one new shared component under `fronte
 | T5 | S5 | RED then GREEN: the empty submit sends one request and renders the backend's per-field messages; the client-side literal disappears | `fix(members): let the backend write the required-field copy (#72)` |
 | T6 | S6 | RED then GREEN: all three create endings land on the new member's card with the same success copy, plus the advisory when the phone was duplicated | `fix(members): land every create on the new member's card (#72)` |
 | T7 | S5, S6, S7 | PRESERVE: `pnpm lint` and `pnpm test` from `frontend/`; the existing create, detail, role and design probes keep their verdicts | same as T6 |
+
+## Tasks — unit B
+
+| ID | Specs | Task | Commit |
+|---|---|---|---|
+| T8 | S8 | RED then GREEN: `validate_emergency_contact_phone` mirrors `validate_phone`, `clean()` enforces the same rule on the Django admin path, and `models.py` normalizes the emergency phone wherever it normalizes `phone`; every invalid shape answers 400 naming `emergency_contact_phone` and saves nothing | `fix(members): validate the emergency contact phone like the member phone (#72)` |
+| T9 | S9 | RED then GREEN: an empty `birth_date` answers the blank message while `31/02/1990` and `no-es-fecha` keep the format message, and neither saves | `fix(members): answer a missing birth date with the required copy (#72)` |
+| T10 | S8, S9, S10 | PRESERVE: the backend suite and `ruff` from `backend/`; the existing member model, serializer and API tests keep their verdicts | same as T9 |
 
 ## Log
 
@@ -81,3 +125,5 @@ Only `MemberNew.jsx`, `MemberDetail.jsx`, one new shared component under `fronte
 **L7** — Owner decision, verbatim: «Alinear el stub primero y después PR». The S5 probe stub now returns the copy the serializer really produces for an empty form (`Este campo no puede estar en blanco.` on the eight text fields, the date-format message on `birth_date`), confirmed against `MemberSerializer(data={...empty...}).errors`. Test-fidelity only: no RED, the probe passed before and after, and the suite stays at 54 passed.
 
 **L8** — Unit C delivered (2026-12-05). Owner instruction, verbatim: «mergea #75 y continuamos con B la proxima sesion». PR #75 merged into `dev` as **c1a916f**; the PR CI was green (backend 1m9s, frontend 53s, run 47583639658). Unit A is already on `dev` (`047152e`). **Remaining for #72: unit B (H3 + H7)** on `backend/apps/members/{models,serializers}.py` plus backend tests, branch cut from the tip of `dev`; the owner decided it opens next session. Follow-ups still open by decision: the now-unreachable `created` banner in `frontend/src/pages/Members.jsx` and the per-keystroke request in the listing.
+
+**L9** — Owner instruction (2026-12-05), verbatim: «con la unidad B de #72». Unit B opens branch `issue/72-unit-b` from the tip of `dev` (`a478132`, which already carries units A and C and the repairs to this document) and is the last unit standing between #72 and its closing comment. Technical note for the writer, not a new requirement: DRF parses `birth_date` at field level, so a `validate_birth_date` method never runs for an empty string — the blank copy has to come from the field.
