@@ -3,9 +3,10 @@
 The model owns persistence, normalization helpers and the deactivation
 method; this serializer owns the rules the API must reject: document shape
 and per-type uniqueness (S8-S10), the admin-only document number (S14/S23),
-phone format with a non-blocking duplicate warning (S16), case-insensitive
-unique email among non-empty values (S17/S31), age (S18) and a complete
-emergency contact (S19).
+phone format with a non-blocking duplicate warning on the member phone (S16),
+the same format on the emergency contact without any advisory (S8), the blank
+message for an empty birth date (S9), case-insensitive unique email among
+non-empty values (S17/S31), age (S18) and a complete emergency contact (S19).
 """
 
 from django.urls import reverse
@@ -37,6 +38,23 @@ DUPLICATE_EMAIL_MESSAGE = 'Ya existe un socio con este correo electrónico.'
 ADULT_MESSAGE = 'El socio debe tener al menos 18 años.'
 
 
+class BlankAsRequiredDateField(serializers.DateField):
+    """An empty date is a missing value, not a bad format (S9).
+
+    The blank copy is DRF's own, shared with CharField; format errors stay
+    with DateField's ``invalid`` message.
+    """
+
+    default_error_messages = {
+        'blank': serializers.CharField.default_error_messages['blank'],
+    }
+
+    def to_internal_value(self, data):
+        if data == '':
+            self.fail('blank')
+        return super().to_internal_value(data)
+
+
 class MemberSerializer(serializers.ModelSerializer):
     """Validation and representation of a member (S22 audit included)."""
 
@@ -47,6 +65,9 @@ class MemberSerializer(serializers.ModelSerializer):
     # Declared explicitly so the per-type length rules below produce their
     # own messages instead of DRF's generic max-length error.
     document_number = serializers.CharField()
+    # S9: DRF parses dates at field level, so validate_birth_date() never
+    # sees an empty string; the field itself must choose the blank copy.
+    birth_date = BlankAsRequiredDateField()
 
     class Meta:
         model = Member
@@ -99,11 +120,19 @@ class MemberSerializer(serializers.ModelSerializer):
     def validate_document_number(self, value):
         return normalize_document_number(value)
 
-    def validate_phone(self, value):
+    def _validated_phone(self, value):
+        """S8/S16: one rule and one literal message for both phone fields."""
         number = normalize_phone_number(value)
         if not PHONE_PATTERN.fullmatch(number):
             raise serializers.ValidationError(PHONE_FORMAT_MESSAGE)
         return number
+
+    def validate_phone(self, value):
+        return self._validated_phone(value)
+
+    def validate_emergency_contact_phone(self, value):
+        # No duplicate advisory: two members may share an emergency contact.
+        return self._validated_phone(value)
 
     def validate_email(self, value):
         return value.strip().lower()
