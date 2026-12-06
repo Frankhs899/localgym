@@ -2,10 +2,11 @@
 
 Field names are English (S28). This module owns the normalization helpers,
 persistence, the per-type document constraint and the single deactivation
-path (S9, S10, S25, S32). The document/phone formats and emergency-contact
-completeness (S8, S16, S19) are shared by the serializer's field-keyed
-errors and ``Member.clean()``, which lets the Django admin enforce the same
-rules through ``ModelForm.full_clean()``.
+path (S9, S10, S25, S32). The document format, both phone formats and
+emergency-contact completeness (S8, S16, S19) are shared by the serializer's
+field-keyed errors and ``Member.clean()``, which lets the Django admin enforce
+the same rules through ``ModelForm.full_clean()``. Stored rows are never
+rewritten: an edit through the API or admin must name the offending field.
 """
 
 import re
@@ -136,6 +137,10 @@ class Member(AuditableModel):
             self.document_number = normalize_document_number(self.document_number)
         if self.phone:
             self.phone = normalize_phone_number(self.phone)
+        if self.emergency_contact_phone:
+            self.emergency_contact_phone = normalize_phone_number(
+                self.emergency_contact_phone
+            )
         return super().save(*args, **kwargs)
 
     def clean(self):
@@ -148,6 +153,14 @@ class Member(AuditableModel):
             self.document_number = normalize_document_number(self.document_number)
         if self.phone:
             self.phone = normalize_phone_number(self.phone)
+        # Presence is judged on what was submitted: a word is an invalid
+        # phone, not a missing emergency contact.
+        missing_contact = any(
+            not (getattr(self, name) or '').strip() for name in EMERGENCY_CONTACT_FIELDS
+        )
+        emergency_phone = self.emergency_contact_phone
+        if emergency_phone:
+            self.emergency_contact_phone = normalize_phone_number(emergency_phone)
 
         errors = {}
         document_number = self.document_number or ''
@@ -161,9 +174,13 @@ class Member(AuditableModel):
             errors['document_number'] = [CE_FORMAT_MESSAGE]
         if self.phone and not PHONE_PATTERN.fullmatch(self.phone):
             errors['phone'] = [PHONE_FORMAT_MESSAGE]
-        if any(
-            not (getattr(self, name) or '').strip() for name in EMERGENCY_CONTACT_FIELDS
+        # A non-empty value that normalizes to nothing (e.g. a word) is an
+        # invalid phone, not the blank emergency contact handled below.
+        if emergency_phone and not PHONE_PATTERN.fullmatch(
+            self.emergency_contact_phone or ''
         ):
+            errors['emergency_contact_phone'] = [PHONE_FORMAT_MESSAGE]
+        if missing_contact:
             errors[NON_FIELD_ERRORS] = [EMERGENCY_CONTACT_MESSAGE]
         if errors:
             raise ValidationError(errors)
