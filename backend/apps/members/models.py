@@ -137,7 +137,17 @@ class Member(AuditableModel):
             self.document_number = normalize_document_number(self.document_number)
         if self.phone:
             self.phone = normalize_phone_number(self.phone)
-        if self.emergency_contact_phone:
+        # R3-1: only a value the caller writes is normalized. An unchanged
+        # emergency phone stays byte-for-byte as stored, so an unrelated
+        # save() cannot silently rewrite a legacy row (S10).
+        stored_phone = None
+        if self.pk is not None:
+            stored_phone = (
+                Member.objects.filter(pk=self.pk)
+                .values_list('emergency_contact_phone', flat=True)
+                .first()
+            )
+        if self.emergency_contact_phone and self.emergency_contact_phone != stored_phone:
             self.emergency_contact_phone = normalize_phone_number(
                 self.emergency_contact_phone
             )

@@ -50,7 +50,8 @@ class BlankAsRequiredDateField(serializers.DateField):
     }
 
     def to_internal_value(self, data):
-        if data == '':
+        # R3-2: any blank string is a missing value, not a bad format.
+        if isinstance(data, str) and not data.strip():
             self.fail('blank')
         return super().to_internal_value(data)
 

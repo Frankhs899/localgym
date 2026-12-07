@@ -94,6 +94,41 @@ class EmergencyPhoneApiProbes(MemberApiTestCase):
         self.assertEqual(response.json(), EMERGENCY_PHONE_FORMAT_BODY)
         self.assertEqual(self.stored(), before)
 
+    def test_legacy_emergency_phone_survives_an_api_edit_of_another_field(self):
+        # The card resends the bad value and gets a 400 (above), but an API
+        # edit that does not touch the field must not rewrite it either.
+        Member.objects.filter(pk=self.member.pk).update(
+            emergency_contact_phone='no-es-un-telefono'
+        )
+        before = self.stored()
+        response = self.patch_member(self.admin, first_name='Cambio')
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json()['emergency_contact_phone'], 'no-es-un-telefono')
+        self.member.refresh_from_db()
+        self.assertEqual(self.member.first_name, 'Cambio')
+        self.assertEqual(self.member.emergency_contact_phone, 'no-es-un-telefono')
+        self.assertEqual(
+            {
+                key: value
+                for key, value in self.stored().items()
+                if key not in ('first_name', 'updated_at', 'updated_by')
+            },
+            {
+                key: value
+                for key, value in before.items()
+                if key not in ('first_name', 'updated_at', 'updated_by')
+            },
+        )
+
+    def test_patch_that_changes_emergency_phone_still_normalizes(self):
+        response = self.patch_member(
+            self.admin, emergency_contact_phone='+57 (300) 987-6543'
+        )
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json()['emergency_contact_phone'], '3009876543')
+        self.member.refresh_from_db()
+        self.assertEqual(self.member.emergency_contact_phone, '3009876543')
+
     def test_valid_emergency_phone_is_normalized_and_shared_without_advisory(self):
         before = Member.objects.count()
         created = self.post_member(
@@ -190,6 +225,41 @@ class BirthDateApiProbes(MemberApiTestCase):
         self.assertEqual(response.json(), BLANK_DATE_BODY)
         self.assertEqual(self.stored(), before)
 
+    def test_post_whitespace_birth_date_answers_blank_message_and_saves_nothing(self):
+        before = Member.objects.count()
+        for raw in (' ', '  \t\n'):
+            with self.subTest(raw=raw):
+                response = self.post_member(
+                    self.admin, document_number='99888', birth_date=raw
+                )
+                self.assertEqual(response.status_code, 400)
+                self.assertEqual(response.json(), BLANK_DATE_BODY)
+        self.assertEqual(Member.objects.count(), before)
+
+    def test_patch_whitespace_birth_date_answers_blank_message_and_keeps_the_row(self):
+        before = self.stored()
+        response = self.patch_member(
+            self.admin, birth_date=' ', first_name='Cambio'
+        )
+        self.assertEqual(response.status_code, 400)
+        self.assertEqual(response.json(), BLANK_DATE_BODY)
+        self.assertEqual(self.stored(), before)
+
+    def test_blank_invalid_and_valid_birth_dates_keep_their_verdicts(self):
+        before = Member.objects.count()
+        blank = self.post_member(self.admin, document_number='99888', birth_date='')
+        self.assertEqual(blank.status_code, 400)
+        self.assertEqual(blank.json(), BLANK_DATE_BODY)
+        for raw in ('31/02/1990', 'no-es-fecha'):
+            with self.subTest(raw=raw):
+                invalid = self.patch_member(self.admin, birth_date=raw)
+                self.assertEqual(invalid.status_code, 400)
+                self.assertEqual(invalid.json(), INVALID_DATE_BODY)
+        valid = self.patch_member(self.admin, birth_date='1985-06-15')
+        self.assertEqual(valid.status_code, 200)
+        self.assertEqual(valid.json()['birth_date'], '1985-06-15')
+        self.assertEqual(Member.objects.count(), before)
+
     def test_unparseable_birth_dates_keep_the_format_message(self):
         before = Member.objects.count()
         snapshot = self.stored()
@@ -238,6 +308,27 @@ class EmergencyPhoneModelProbes(TestCase):
         )
         member.refresh_from_db()
         self.assertEqual(member.phone, '3105551234')
+        self.assertEqual(member.emergency_contact_phone, '3009876543')
+
+    def test_unrelated_save_does_not_rewrite_a_stored_emergency_phone(self):
+        member = create_member()
+        Member.objects.filter(pk=member.pk).update(
+            emergency_contact_phone='no-es-un-telefono'
+        )
+        member.refresh_from_db()
+        member.first_name = 'Cambio'
+        member.save()
+        member.refresh_from_db()
+        self.assertEqual(member.first_name, 'Cambio')
+        self.assertEqual(member.emergency_contact_phone, 'no-es-un-telefono')
+
+    def test_fresh_write_still_normalizes_the_emergency_phone(self):
+        member = create_member(emergency_contact_phone='+57 (300) 987-6543')
+        member.refresh_from_db()
+        self.assertEqual(member.emergency_contact_phone, '3009876543')
+        member.emergency_contact_phone = '+57 (300) 987-6543'
+        member.save()
+        member.refresh_from_db()
         self.assertEqual(member.emergency_contact_phone, '3009876543')
 
     def test_clean_normalizes_before_validating_and_keeps_duplicates_legal(self):
