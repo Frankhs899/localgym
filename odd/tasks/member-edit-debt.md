@@ -83,6 +83,20 @@ Only `MemberNew.jsx`, `MemberDetail.jsx`, one new shared component under `fronte
 
 **S10 — Fences for unit B.** Only `backend/apps/members/models.py`, `backend/apps/members/serializers.py` and the backend member tests move. The line numbers S8 and S9 quote come from `c3eedc9` and may have shifted: locate the code by symbol, never by line. No migration, no backfill and no data rewrite: the four stored rows stay exactly as they are. `phone` keeps both its rule and its duplicate advisory; H3 adds nothing to the duplicate path, and the two phones stay independent fields. Both messages are literals the repo already produces: the emergency-phone rule reuses the message `validate_phone` already returns, and a missing `birth_date` reuses the blank message the other required fields already render (`Este campo no puede estar en blanco.`). No new copy is invented and no message is translated. The frontend, the design system and the SPA serving are untouched. H7 changes only the wording for a missing value: a present but unparseable date keeps the format message, so `DateField` keeps owning format.
 
+**S11 — R3-1, un `save()` que no toca el teléfono de emergencia no lo reescribe (decisión del owner, 2026-12-07).**
+> **Dónde:** `Member.save()` normalizaba `emergency_contact_phone` en cada escritura, así que cambiar otro campo de una fila vieja con basura guardada reescribía ese valor (por ejemplo a `''`) y la operación respondía éxito.
+>
+> **Decisión:** normalizar solo cuando el socio es nuevo o el valor de la instancia difiere del que hay en la base; si es idéntico al guardado, dejarlo exactamente como está. La validación de formato sigue en el serializer y en `clean()`, sin cambiar el advisory de duplicados. Quedan fuera `document_number` y `phone`, cuya normalización incondicional es preexistente.
+>
+> **Aceptación:** una fila plantada con `'no-es-un-telefono'` mediante `.update()` conserva ese valor exacto tras un `.save()` de otro campo y tras un `PATCH` de otro campo, sin error y con el campo editado aplicado; un alta y un `PATCH` que sí escriben `'+57 (300) 987-6543'` guardan `3009876543`. Sin backfill: rigen «Filas viejas — decisión: no tocar los datos, y aceptar el costo.» y la frase de S10 «the four stored rows stay exactly as they are».
+
+**S12 — R3-2, una fecha de nacimiento con solo espacios dice «Este campo no puede estar en blanco.» (decisión del owner, 2026-12-07).**
+> **Dónde:** `BlankAsRequiredDateField.to_internal_value` solo comparaba `data == ''`, de modo que `' '` caía en `DateField` y respondía el mensaje de formato.
+>
+> **Decisión:** cualquier cadena vacía o con solo espacios responde el mensaje de obligatorio «Este campo no puede estar en blanco.», el literal ya usado en S9/S10; un valor presente que no parsea mantiene «Fecha con formato erróneo. Use uno de los siguientes formatos en su lugar: YYYY-MM-DD.». El único consumidor del campo es `birth_date`, que sigue siendo `DateField`.
+>
+> **Aceptación:** `POST /api/members/` y el `PATCH` con `birth_date: ' '` responden 400 con `{'birth_date': ['Este campo no puede estar en blanco.']}` y no guardan nada; `''`, `31/02/1990`, `no-es-fecha` y una fecha válida conservan su veredicto actual.
+
 ## Tasks — unit A
 
 | ID | Specs | Task | Commit |
@@ -107,6 +121,7 @@ Only `MemberNew.jsx`, `MemberDetail.jsx`, one new shared component under `fronte
 | T8 | S8 | RED then GREEN: `validate_emergency_contact_phone` mirrors `validate_phone`, `clean()` enforces the same rule on the Django admin path, and `models.py` normalizes the emergency phone wherever it normalizes `phone`; every invalid shape answers 400 naming `emergency_contact_phone` and saves nothing | `fix(members): validate the emergency contact phone like the member phone (#72)` |
 | T9 | S9 | RED then GREEN: an empty `birth_date` answers the blank message while `31/02/1990` and `no-es-fecha` keep the format message, and neither saves | `fix(members): answer a missing birth date with the required copy (#72)` |
 | T10 | S8, S9, S10 | PRESERVE: the backend suite and `ruff` from `backend/`; the existing member model, serializer and API tests keep their verdicts | same as T9 |
+| T11 | S11, S12 | RED then GREEN: una fila vieja conserva el teléfono de emergencia exacto tras `.save()` y `PATCH` de otro campo; `' '` en `birth_date` da el mensaje de blanco en POST y PATCH. PRESERVE: alta y PATCH que sí escriben el teléfono lo normalizan; `''`, los formatos inválidos y una fecha válida mantienen su veredicto | same as T10 |
 
 ## Log
 
@@ -144,3 +159,9 @@ Four advisory findings came back, all non-blocking and reported here as their re
 
 R3-1 and R3-2 are open follow-up decisions, not blockers: the S10 fence forbids silent rewrites of stored rows, and the blank/format split is only pinned for the empty string the issue names.
 **L12** — Issue #72 closed (2026-12-05). Owner instruction, verbatim: «mergea #76 y el comentario de entrega para cerrar #72, la proxima sesión veremos los follow-up». PR #76 was merged into `dev` as **678de9e**; the delivery comment was posted and the issue closed, listing the three units with their PRs and commits, the accepted consequence for the four legacy rows and the open follow-ups. Units A and C are already on `dev` (`047152e`, `c1a916f`). Remaining work, decided for the next session: the unreachable `created` banner in `frontend/src/pages/Members.jsx`, the per-keystroke request in the listing, R3-1 (a direct `save()` normalizes the emergency phone without a format check) and R3-2 (a whitespace-only `birth_date` still answers the format message). None of them reopens the review of this candidate.
+
+**L13** — Decisión del owner (2026-12-07): arreglar R3-1 y R3-2 ahora, sin reabrir la revisión de la unidad B ni tocar los datos guardados. S11: `save()` consulta el valor guardado y solo normaliza el teléfono de emergencia cuando el socio es nuevo o el valor cambia; `clean()` y los otros dos campos normalizados quedan igual. S12: `BlankAsRequiredDateField` trata cualquier cadena en blanco como ausente, con el mensaje que DRF ya escribía para `''`.
+
+RED, antes de tocar el código: `.venv/Scripts/python manage.py test apps.members.tests.test_unit_b_probes` → `Ran 20 tests in 7.829s`, `FAILED (failures=5)`; tres fallos de fecha con espacios (dos de POST y uno de PATCH, con el mensaje de formato donde debía estar el de blanco) y dos de reescritura (modelo y API, `'' != 'no-es-un-telefono'`). GREEN: el mismo comando → `Ran 20 tests in 7.783s`, `OK`; el único ajuste fue excluir `updated_by` del snapshot del probe de API, porque ese campo sí cambia por auditoría, sin modificar ninguna expectativa previa.
+
+PRESERVE: los probes preexistentes de alta y PATCH que normalizan, de `''`, de fechas inválidas y de fecha válida siguen pasando; `.venv/Scripts/python manage.py test` → `Ran 214 tests in 80.336s`, `OK`; `.venv/Scripts/python -m ruff check .` → `All checks passed!`. Riesgo reportado y dejado fuera de alcance: `document_number` y `phone` siguen normalizándose sin comparar con el valor guardado, con la misma latencia de reescritura que tenía R3-1 antes de este cambio.
