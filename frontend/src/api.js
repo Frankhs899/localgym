@@ -50,8 +50,12 @@ async function reconcileSession() {
 
 export async function api(path, { method = 'GET', body } = {}) {
   const isWrite = method !== 'GET' && method !== 'HEAD' && method !== 'OPTIONS'
+  // Multipart bodies belong to the photo endpoint (S21): the browser must
+  // choose the boundary, and JSON.stringify would destroy the file. Everything
+  // else keeps the JSON contract the rest of the app already relies on.
+  const isFormData = typeof FormData !== 'undefined' && body instanceof FormData
   const headers = {}
-  if (body !== undefined) {
+  if (body !== undefined && !isFormData) {
     headers['Content-Type'] = 'application/json'
   }
   if (isWrite) {
@@ -66,7 +70,7 @@ export async function api(path, { method = 'GET', body } = {}) {
       method,
       headers,
       credentials: 'same-origin',
-      body: body === undefined ? undefined : JSON.stringify(body),
+      body: body === undefined ? undefined : isFormData ? body : JSON.stringify(body),
     })
   } catch {
     throw new ApiError('No se pudo conectar con el servidor.', 0, null)

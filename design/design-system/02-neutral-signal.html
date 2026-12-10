@@ -299,7 +299,10 @@
     }
     body.nav-open .sidebar{transform:none}
     .menu-btn{display:inline-block}
-    .scrim{position:fixed;inset:49px 0 0;background:var(--scrim);z-index:35}
+    /* Velo del nav abierto: existe como elemento porque shell.js hace
+       document.querySelector('.scrim') sin comprobar nulos. */
+    .scrim{position:fixed;inset:49px 0 0;background:var(--scrim);z-index:35;display:none}
+    body.nav-open .scrim{display:block}
   }
   @media (max-width: 700px){
     .topbar{padding:var(--space-inset) var(--space-stack)}
@@ -485,8 +488,15 @@
       </div>
     </main>
   </div>
+
+  <!-- Velo del nav abierto; los overlays propios (no hay aún) no deben reutilizar
+       la clase .scrim: el shell la resuelve como el primer .scrim del documento. -->
+  <div class="scrim" aria-hidden="true"></div>
 </div>
 
+<!-- El comportamiento del shell (toggle del nav, Escape, scrim) vive en
+     design/design-system/shell.js; cargarlo aquí y nunca inlinearlo. -->
+<script src="shell.js"></script>
 <script>
 (function(){
   'use strict';
@@ -537,12 +547,12 @@
 
   var NAV=[
     {p:'/',l:'Inicio',r:['admin','recepcion','profesor']},
-    {p:'/socios',l:'Socios',r:['admin','recepcion','profesor']},
-    {p:'/membresias',l:'Membresías',r:['admin','recepcion']},
-    {p:'/pagos',l:'Pagos',r:['admin','recepcion']},
+    {p:'/members',l:'Socios',r:['admin','recepcion','profesor']},
+    {p:'/memberships',l:'Membresías',r:['admin','recepcion']},
+    {p:'/payments',l:'Pagos',r:['admin','recepcion']},
     {p:'/dashboard',l:'Dashboard',r:['admin','recepcion']},
-    {p:'/respaldos',l:'Respaldos',r:['admin']},
-    {p:'/perfil',l:'Mi perfil',r:['admin','recepcion','profesor']}
+    {p:'/backups',l:'Respaldos',r:['admin']},
+    {p:'/profile',l:'Mi perfil',r:['admin','recepcion','profesor']}
   ];
   var USERS={
     admin:{name:'Diana Marcela Restrepo',role:'Admin (dueña)',ini:'DR'},
@@ -561,7 +571,7 @@
     var u=USERS[st.role], out='';
     NAV.forEach(function(it){
       if(it.r.indexOf(st.role)===-1) return;
-      var cur=(it.p==='/socios')?' aria-current="page"':'';
+      var cur=(it.p==='/members')?' aria-current="page"':'';
       out+='<li><a href="#"'+cur+'>'+it.l+'</a></li>';
     });
     $('#navlist').innerHTML=out;
@@ -670,26 +680,12 @@
     var b=e.target.closest('[data-go]'); if(!b||b.disabled) return;
     st.page=parseInt(b.dataset.go,10); render();
   });
-  /* mobile menu */
-  var mb=$('#menu-btn');
-  mb.addEventListener('click',function(){
-    var open=document.body.classList.toggle('nav-open');
-    mb.setAttribute('aria-expanded',open?'true':'false');
-    if(open){ var a=$('#navlist a'); if(a) a.focus(); }
-  });
-  document.addEventListener('click',function(e){
-    if(document.body.classList.contains('nav-open') && !e.target.closest('#sidebar') && !e.target.closest('#menu-btn')){
-      document.body.classList.remove('nav-open');
-      mb.setAttribute('aria-expanded','false');
-    }
-  });
-  document.addEventListener('keydown',function(e){
-    if(e.key==='Escape' && document.body.classList.contains('nav-open')){
-      document.body.classList.remove('nav-open');
-      mb.setAttribute('aria-expanded','false');
-      mb.focus();
-    }
-  });
+  /* mobile menu: todo el comportamiento del nav vive en shell.js, cargado antes de
+     este script — toggle, aria-expanded, Escape (con foco de vuelta al botón),
+     cierre por scrim y, en los boards que declaran #navlist como éste, los extras
+     que antes se duplicaban aquí: foco al primer enlace al abrir y cierre por
+     click fuera del sidebar y del botón, siempre a través del propio control para
+     que shell.js mantenga aria-expanded sincronizado. */
 
   render();
 })();

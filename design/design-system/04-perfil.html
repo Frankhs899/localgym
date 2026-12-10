@@ -377,25 +377,9 @@
   <div class="scrim" aria-hidden="true"></div>
 </div>
 
-<script>
-(function(){
-  'use strict';
-  var mb=document.getElementById('menu-btn');
-  var scrim=document.querySelector('.scrim');
-  function closeNav(){
-    document.body.classList.remove('nav-open');
-    mb.setAttribute('aria-expanded','false');
-  }
-  mb.addEventListener('click',function(){
-    var open=document.body.classList.toggle('nav-open');
-    mb.setAttribute('aria-expanded', open?'true':'false');
-  });
-  scrim.addEventListener('click',closeNav);
-  document.addEventListener('keydown',function(e){
-    if(e.key==='Escape' && document.body.classList.contains('nav-open')){ closeNav(); mb.focus(); }
-  });
-})();
-</script>
+<!-- El comportamiento del shell (toggle del nav, Escape, scrim) vive en
+     design/design-system/shell.js; cargarlo aquí y nunca inlinearlo. -->
+<script src="shell.js"></script>
 
 </body>
 </html>

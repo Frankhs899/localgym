@@ -8,7 +8,7 @@
 // `line-height:16px` on the control: without it the inherited 1.45 makes the field
 // 38.3 px and the `min-height` never binds.
 //
-// One owner for the contract above: `pages/Login.jsx` and `pages/Perfil.jsx` used
+// One owner for the contract above: `pages/Login.jsx` and `pages/Profile.jsx` used
 // to carry byte-identical copies, so a change to either could drift silently
 // (R2-001/R2-002, S2).
 const fieldClass =
@@ -47,35 +47,61 @@ export function Field({
   invalid = false,
   errorId,
   error,
+  // Extra reading for a control that also explains its state (the read-only
+  // document field). Merged with the error id, never a replacement for it.
+  describedBy,
   revealed = false,
   onToggleReveal,
+  // `select` is the artboard's parentesco control: the same label, border,
+  // height and error wiring as an input, not a second field component (S19).
+  as = 'input',
+  children,
+  suffix,
   type,
   ...inputProps
 }) {
   // The reveal control is opt-in: a password field passes a handler, and the field
   // owns the `type` its state flips.
   const reveal = typeof onToggleReveal === 'function'
-  const describedBy = invalid && errorId ? errorId : undefined
+  const described = [invalid && errorId ? errorId : null, describedBy]
+    .filter(Boolean)
+    .join(' ')
+  const describedByAttribute = described || undefined
 
-  const control = (
-    <input
-      {...inputProps}
-      id={id}
-      type={reveal ? (revealed ? 'text' : 'password') : type}
-      aria-invalid={invalid || undefined}
-      aria-describedby={describedBy}
-      className={`${fieldClass} ${reveal ? `${revealPadding} ` : ''}${fieldBorder(invalid)}`}
-    />
-  )
+  const controlClass = `${fieldClass} ${
+    reveal ? `${revealPadding} ` : ''
+  }${as === 'select' ? 'appearance-none pr-[calc(var(--text-meta)+var(--spacing-tight)+6px)] ' : ''}${fieldBorder(invalid)}`
+  const control =
+    as === 'select' ? (
+      <select
+        {...inputProps}
+        id={id}
+        aria-invalid={invalid || undefined}
+        aria-describedby={describedByAttribute}
+        className={controlClass}
+      >
+        {children}
+      </select>
+    ) : (
+      <input
+        {...inputProps}
+        id={id}
+        type={reveal ? (revealed ? 'text' : 'password') : type}
+        aria-invalid={invalid || undefined}
+        aria-describedby={describedByAttribute}
+        className={controlClass}
+      />
+    )
 
   return (
     <div>
       <label htmlFor={id} className={labelClass}>
         {label}
       </label>
-      {reveal ? (
+      {reveal || suffix ? (
         <div className="relative flex">
           {control}
+          {suffix}
           {/* The label is the action, not a static name: "Mostrar" while the
               password is hidden and "Ocultar" while it is shown, with `aria-label`
               following the visible text so the accessible name never contradicts
@@ -83,18 +109,20 @@ export function Field({
               chose this pattern, not the toggle-only one where the name never
               changes. It is a quiet control inside the field: secondary text, no
               fill. */}
-          <button
-            type="button"
-            onClick={onToggleReveal}
-            aria-pressed={revealed}
-            aria-controls={id}
-            aria-label={revealed ? 'Ocultar contraseña' : 'Mostrar contraseña'}
-            className={`absolute top-1/2 right-1.5 min-h-8 -translate-y-1/2 rounded-control px-inset py-tight text-meta font-semibold transition-colors hover:text-text ${
-              revealed ? 'text-accent' : 'text-text-2'
-            }`}
-          >
-            {revealed ? 'Ocultar' : 'Mostrar'}
-          </button>
+          {reveal && (
+            <button
+              type="button"
+              onClick={onToggleReveal}
+              aria-pressed={revealed}
+              aria-controls={id}
+              aria-label={revealed ? 'Ocultar contraseña' : 'Mostrar contraseña'}
+              className={`absolute top-1/2 right-1.5 min-h-8 -translate-y-1/2 rounded-control px-inset py-tight text-meta font-semibold transition-colors hover:text-text ${
+                revealed ? 'text-accent' : 'text-text-2'
+              }`}
+            >
+              {revealed ? 'Ocultar' : 'Mostrar'}
+            </button>
+          )}
         </div>
       ) : (
         control

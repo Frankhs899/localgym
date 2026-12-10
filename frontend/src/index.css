@@ -159,3 +159,23 @@
     line-height: 1.45;
   }
 }
+
+/* ---------------------------------------------------------------------------
+   Baja modal veil (#44, design/system.md § Modal de baja). It owns a class
+   instead of reusing `.scrim`: that name belongs to the shell's mobile nav and
+   an overlay sharing it would steal or lose the drawer's close handler. The
+   only surface is the ratified --scrim token, and the dialog itself is
+   portalled to <body> so it stays outside the inert background.
+--------------------------------------------------------------------------- */
+.deactivate-scrim {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  display: grid;
+  place-items: center;
+  background: var(--color-scrim);
+}
+
+.deactivate-scrim[hidden] {
+  display: none;
+}

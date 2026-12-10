@@ -1,0 +1,470 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Alta de socio · Sistema de gestión LocalGym</title>
+<style>
+    /* Self-hosted: latin subset, SIL OFL 1.1 (frontend/public/fonts/*-OFL.txt).
+       The POS runs on a gym PC with no internet, so no font may leave the machine.
+       Dependencia fuera de este board: los cuatro .woff2 de frontend/public/fonts
+       (inter-latin-normal, playfair-display-latin-normal/-italic, jetbrains-mono-latin-normal).
+       Si falta uno el board NO avisa: cae en silencio a la fuente del sistema. Por eso la
+       sonda de fuentes de T6 lo verifica antes de dar por buena una captura. */
+    @font-face{font-family:"Inter";font-style:normal;font-weight:400 700;font-display:swap;src:url("../../frontend/public/fonts/inter-latin-normal.woff2") format("woff2")}
+    @font-face{font-family:"Playfair Display";font-style:normal;font-weight:400 900;font-display:swap;src:url("../../frontend/public/fonts/playfair-display-latin-normal.woff2") format("woff2")}
+    @font-face{font-family:"Playfair Display";font-style:italic;font-weight:400 900;font-display:swap;src:url("../../frontend/public/fonts/playfair-display-latin-italic.woff2") format("woff2")}
+    @font-face{font-family:"JetBrains Mono";font-style:normal;font-weight:400 700;font-display:swap;src:url("../../frontend/public/fonts/jetbrains-mono-latin-normal.woff2") format("woff2")}
+  </style>
+<style>
+  :root{
+    /* El mismo conjunto de 42 tokens de boards 02/05: este board no introduce ninguno. */
+    --bg:#080A0C;
+    --panel:#101317;
+    --panel-2:#171A1F;
+    --line:#22262C;
+    --line-strong:#2E333A;
+    --surface-invert:#FFFFFF;
+    --scrim:rgba(4,6,9,.55);
+    --shell:#0B0E11;
+    --text:#F3F5F7;
+    --muted:#A0A6AF;
+    --text-2:#C6CBD4;
+    --faint:#7C828D;
+    --accent:#EFFF00;
+    --accent-soft:rgba(239,255,0,.12);
+    --accent-ink:#0A0C11;
+    --accent-hover:#DCEB00;
+    --ok-bg:#0E2A22;
+    --ok-line:#2B5C4A;
+    --ok-text:#6FD3A0;
+    --off-bg:#191C21;
+    --off-line:#2E333A;
+    --off-text:#C3C8D0;
+    --danger:#FF7A6E;
+
+    --fs-label:11px;
+    --fs-meta:12px;
+    --fs-body:14px;
+    --fs-head:16px;
+    --fs-title:20px;
+
+    --radius-control:4px;
+    --radius-panel:10px;
+    --radius-pill:999px;
+
+    --space-unit:4px;
+    --space-tight:calc(var(--space-unit) * 1);
+    --space-inset:calc(var(--space-unit) * 2);
+    --space-stack:calc(var(--space-unit) * 3);
+    --space-group:calc(var(--space-unit) * 4);
+    --space-section:calc(var(--space-unit) * 6);
+    --space-page:calc(var(--space-unit) * 8);
+    --space-hero:calc(var(--space-unit) * 12);
+
+    --font-display:"Playfair Display",Georgia,"Times New Roman",serif;
+    --font-ui:"Inter",system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;
+    --font-mono:"JetBrains Mono",ui-monospace,"Cascadia Mono",Consolas,"Liberation Mono",Menlo,monospace;
+  }
+  *{box-sizing:border-box}
+  html{background:var(--bg);color-scheme:dark}
+  body{
+    margin:0;
+    color:var(--text);
+    background:var(--bg);
+    font-family:var(--font-ui);
+    font-size:var(--fs-body);
+    line-height:1.45;
+  }
+  .num,.doc{font-family:var(--font-mono);font-variant-numeric:tabular-nums}
+  :focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+  .sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;border:0}
+  button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
+  button:disabled{cursor:not-allowed}
+
+  /* Shell (idéntico a boards 02/04/05): el comportamiento vive en shell.js. */
+  .shell{display:flex;min-height:100vh}
+  .sidebar{
+    width:230px;flex:none;background:var(--shell);
+    border-right:1px solid var(--line-strong);
+    display:flex;flex-direction:column;justify-content:space-between;
+    padding:var(--space-group) var(--space-stack);
+  }
+  .brand{display:flex;align-items:center;gap:var(--space-inset);font-family:var(--font-display);font-size:var(--fs-head);font-weight:700;padding:0 var(--space-inset);margin:0 0 var(--space-group);color:var(--text)}
+  .brand svg{background:var(--surface-invert);color:var(--accent-ink);border-radius:var(--radius-control);padding:var(--space-tight);flex:none}
+  .nav ul{list-style:none;margin:0;padding:0;display:grid;gap:var(--space-tight)}
+  .nav a{
+    display:block;padding:var(--space-inset);border-radius:var(--radius-control);
+    color:var(--text);text-decoration:none;font-size:var(--fs-body);
+    transition:background .12s ease,color .12s ease;
+  }
+  .nav a:hover{background:var(--panel);color:var(--text)}
+  .nav a[aria-current="page"]{background:var(--surface-invert);color:var(--accent-ink);font-weight:600}
+  .sidebar .foot{font-family:var(--font-mono);padding:0 var(--space-inset);font-size:var(--fs-meta);color:var(--text-2)}
+  .sidebar .foot .hint{line-height:1.5;margin-bottom:var(--space-inset)}
+  .sidebar .foot a{color:var(--text-2);text-decoration:underline}
+  .sidebar .foot a:hover{color:var(--text)}
+
+  .content{flex:1;min-width:0;display:flex;flex-direction:column}
+  .topbar{
+    position:sticky;top:0;z-index:20;
+    display:flex;align-items:center;gap:var(--space-stack);
+    padding:var(--space-inset) var(--space-section);background:var(--panel);border-bottom:1px solid var(--line);
+  }
+  .topbar .who{margin-left:auto;display:flex;align-items:center;gap:var(--space-inset);font-size:var(--fs-body)}
+  .who .avatar{
+    width:30px;height:30px;border-radius:var(--radius-pill);flex:none;
+    background:var(--panel-2);border:1px solid var(--line-strong);color:var(--text);
+    display:grid;place-items:center;font-size:var(--fs-meta);font-weight:700;
+  }
+  .who b{font-weight:600}
+  .who .role{color:var(--text-2);font-size:var(--fs-meta)}
+  .logout{padding:var(--space-tight) var(--space-stack);border:1px solid var(--line-strong);border-radius:var(--radius-control);font-size:var(--fs-meta);color:var(--text-2)}
+  .logout:hover{color:var(--text);background:var(--panel-2)}
+  .menu-btn{display:none;padding:var(--space-inset) var(--space-stack);border:1px solid var(--line-strong);border-radius:var(--radius-control);font-size:var(--fs-body)}
+  .main{flex:1;min-width:0}
+
+  /* Botones (regla del sistema) */
+  .btn{
+    display:inline-flex;align-items:center;gap:var(--space-tight);
+    padding:var(--space-tight) var(--space-inset);border-radius:var(--radius-control);font-weight:600;font-size:var(--fs-body);
+    border:1px solid transparent;transition:background .12s ease,border-color .12s ease;
+    white-space:nowrap;min-height:36px;
+  }
+  .btn-primary{background:var(--accent);color:var(--accent-ink)}
+  .btn-primary:hover:not(:disabled){background:var(--accent-hover)}
+  .btn-ghost{border-color:var(--line-strong);color:var(--text)}
+  .btn-ghost:hover:not(:disabled){background:var(--panel-2)}
+  .btn-sm{min-height:0;padding:var(--space-tight) var(--space-inset);font-size:var(--fs-meta);font-weight:500}
+
+  /* --- Pantalla: alta de socio --- */
+  .boardnote{margin:0;padding:var(--space-group) var(--space-section) 0;font-size:var(--fs-meta);color:var(--muted)}
+  .page{max-width:720px;padding:var(--space-stack) var(--space-section) var(--space-page)}
+  .pagehead{display:flex;align-items:baseline;gap:var(--space-stack);flex-wrap:wrap;margin:0 0 var(--space-group)}
+  .pagehead h1{margin:0;font-family:var(--font-display);font-size:var(--fs-title);font-weight:700;letter-spacing:-.01em}
+  .pagehead .count{font-family:var(--font-mono);font-size:var(--fs-meta);color:var(--muted)}
+
+  .formblock{
+    padding:var(--space-group);margin:0 0 var(--space-group);
+    background:var(--panel);border:1px solid var(--line-strong);border-radius:var(--radius-panel);
+  }
+  .formblock:last-child{margin-bottom:0}
+  .block-title{margin:0 0 var(--space-tight);font-family:var(--font-display);font-size:var(--fs-head);font-weight:600;color:var(--text)}
+  .block-sub{margin:0 0 var(--space-group);font-size:var(--fs-meta);color:var(--muted)}
+
+  .fgrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:var(--space-stack) var(--space-group)}
+  .fgrid .full{grid-column:1 / -1}
+  .field{min-width:0}
+
+  /* El campo es la regla del Input del sistema (idéntica a board 05): fondo --panel,
+     borde --line-strong, --radius-control, 36px con line-height:16px, foco --accent. */
+  .field input,.field select{
+    width:100%;min-height:36px;padding:var(--space-inset) var(--space-stack);
+    font-family:inherit;font-size:var(--fs-body);line-height:16px;
+    background:var(--panel);border:1px solid var(--line-strong);border-radius:var(--radius-control);
+    color:var(--text);
+  }
+  .field input::placeholder{color:var(--faint)}
+  /* El select pierde la flecha del UA (appearance:none) y la recupera como control
+     quieto anclado right:6px — la excepción de geometría compartida por el .reveal,
+     el candado del solo lectura y esta flecha —, con la reserva de ancho en calc() de tokens (--fs-meta +
+     --space-tight + 6px). Sin esto, Chrome impone line-height:normal al select y el
+     control mide 37px, fuera del 36px del sistema. */
+  .selwrap{position:relative}
+  .selwrap select{appearance:none;padding-right:calc(var(--fs-meta) + var(--space-tight) + 6px)}
+  .chev{position:absolute;right:6px;top:50%;transform:translateY(-50%);
+    width:var(--fs-meta);height:var(--fs-meta);color:var(--muted);pointer-events:none}
+  .flabel{display:block;margin-bottom:var(--space-tight);font-size:var(--fs-label);text-transform:uppercase;letter-spacing:.06em;color:var(--muted)}
+  .flabel .opt{color:var(--muted);font-weight:400;letter-spacing:.05em}
+
+  /* Tipo de documento: el segmentado del board 02 tal cual — sus números (botón
+     34px con line-height:16px, contenedor --panel, divisor izquierdo --line,
+     esquinas del escalón derivadas) y su foco. No es un campo input: el contrato de
+     36px de los inputs no le aplica. El foco es el anillo inset que board 02 ya
+     ratificó (outline-offset:-2px con las esquinas propias del segmento): un anillo
+     externo con offset +2px necesita 4px fuera de la caja y overflow:hidden los
+     corta — con clip el ring se reduce a una franja de 2px en el primer segmento y
+     no aparece en el último (medido). */
+  .seg{display:inline-flex;background:var(--panel);border:1px solid var(--line-strong);border-radius:var(--radius-control)}
+  .seg button{
+    display:inline-flex;align-items:center;gap:var(--space-tight);
+    min-height:34px;padding:var(--space-inset) var(--space-stack);
+    font-size:var(--fs-body);line-height:16px;color:var(--text-2);
+    border-left:1px solid var(--line);
+  }
+  .seg button:first-child{border-left:0;border-top-left-radius:calc(var(--radius-control) - 1px);border-bottom-left-radius:calc(var(--radius-control) - 1px)}
+  .seg button:last-child{border-top-right-radius:calc(var(--radius-control) - 1px);border-bottom-right-radius:calc(var(--radius-control) - 1px)}
+  .seg button:hover{background:var(--panel-2);color:var(--text)}
+  .seg button[aria-pressed="true"]{background:var(--accent-soft);color:var(--accent);font-weight:600}
+  .seg button:focus-visible{outline-offset:-2px;border-radius:0}
+  .seg button:first-child:focus-visible{border-radius:calc(var(--radius-control) - 1px) 0 0 calc(var(--radius-control) - 1px)}
+  .seg button:last-child:focus-visible{border-radius:0 calc(var(--radius-control) - 1px) calc(var(--radius-control) - 1px) 0}
+
+  /* Foto (S3): geometría del bloque y encuadre del retrato.
+     La regla normativa es la anotación S3 al pie de la sección; acá no se repite. */
+  .photo{display:flex;align-items:center;gap:var(--space-group);
+    padding:var(--space-group);border:1px dashed var(--line-strong);border-radius:var(--radius-panel)}
+  .photo .pic{
+    width:56px;height:56px;border-radius:var(--radius-pill);flex:none;
+    background:var(--panel-2);border:1px solid var(--line-strong);color:var(--text-2);
+    display:grid;place-items:center;font-weight:700;
+  }
+  .photo .photocopy{margin:0 0 var(--space-tight);font-size:var(--fs-meta);color:var(--text-2)}
+  .photo .photometa{margin:0;font-size:var(--fs-meta);color:var(--muted)}
+
+  /* R9 — aviso no bloqueante: NO es un error de campo. Vive en su propio lugar del
+     formulario (debajo del bloque de contacto), nunca en el slot de error del campo:
+     sin --danger, sin aria-invalid, sin borde rojo. Anuncia por role="status". */
+  .advisory{
+    display:flex;align-items:flex-start;gap:var(--space-inset);
+    padding:var(--space-stack);margin:0 0 var(--space-group);
+    background:var(--panel-2);border:1px solid var(--line-strong);border-radius:var(--radius-control);
+    font-size:var(--fs-meta);color:var(--text-2);
+  }
+  .advisory svg{flex:none;margin-top:1px;color:var(--muted)}
+  .advisory b{color:var(--text);font-weight:600}
+
+  /* R12 — contacto de emergencia: un grupo visual (fieldset + legend), no cuatro
+     campos sueltos. El grupo se separa por SUPERFICIE, no por un borde flojo dentro
+     de la tarjeta: --panel-2 es el escalón que el sistema define como superficie
+     elevada dentro de un panel, sin inventar token ni borde. */
+  .emerg{background:var(--panel-2);border:0;border-radius:var(--radius-control);padding:var(--space-group);margin:0}
+  .emerg legend{padding:0 var(--space-tight);font-size:var(--fs-label);font-weight:600;text-transform:uppercase;letter-spacing:.08em;color:var(--muted)}
+
+  /* R11 — error de negocio sobre la fecha: el mismo trío del estado inválido de
+     board 05 (borde --danger + aria-invalid + role="alert" apuntado por
+     aria-describedby), con mensaje y lógica propios de la regla de mayoría de edad. */
+  .field.invalid input{border-color:var(--danger)}
+  .errline{
+    display:flex;align-items:flex-start;gap:var(--space-inset);margin:var(--space-tight) 0 0;
+    font-size:var(--fs-meta);color:var(--danger);
+  }
+  .errline svg{flex:none;margin-top:1px}
+
+  /* Anotaciones del board (como .rule de board 05): comentario, no UI. */
+  .rule{margin:var(--space-tight) 0 0;font-size:var(--fs-meta);color:var(--muted)}
+  .rule b{color:var(--text-2);font-weight:600}
+  .actions{display:flex;gap:var(--space-stack);align-items:center;margin:0 0 var(--space-stack)}
+  .actions .cancelnote{font-size:var(--fs-meta);color:var(--muted)}
+
+  /* --- Responsive (reglas del shell) --- */
+  @media (max-width: 900px){
+    .sidebar{
+      position:fixed;inset:49px auto 0 0;width:260px;z-index:40;
+      transform:translateX(-105%);transition:transform .18s ease;
+      border-right:1px solid var(--line-strong);
+    }
+    body.nav-open .sidebar{transform:none}
+    .menu-btn{display:inline-block}
+    .scrim{position:fixed;inset:49px 0 0;background:var(--scrim);z-index:35;display:none}
+    body.nav-open .scrim{display:block}
+  }
+  @media (max-width: 700px){
+    .topbar{padding:var(--space-inset) var(--space-stack)}
+    .page{padding:var(--space-stack) var(--space-stack) var(--space-section)}
+    .boardnote{padding:var(--space-stack) var(--space-stack) 0}
+    .formblock{padding:var(--space-stack)}
+    .fgrid{grid-template-columns:minmax(0,1fr)}
+    .pagehead{margin-bottom:var(--space-stack)}
+  }
+  @media (prefers-reduced-motion: reduce){
+    *{transition:none !important;animation:none !important}
+  }
+</style>
+</head>
+<body>
+
+<div class="shell">
+
+  <aside class="sidebar" id="sidebar" aria-label="Navegación de secciones">
+    <div>
+      <p class="brand">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M6.5 6.5v11M17.5 6.5v11M3 9v6M21 9v6M9 12h6"/></svg>
+        LocalGym
+      </p>
+      <nav class="nav" aria-label="Secciones">
+        <ul>
+          <li><a href="#">Inicio</a></li>
+          <li><a href="#" aria-current="page">Socios</a></li>
+          <li><a href="#">Membresías</a></li>
+          <li><a href="#">Pagos</a></li>
+          <li><a href="#">Dashboard</a></li>
+          <li><a href="#">Respaldos</a></li>
+          <li><a href="#">Mi perfil</a></li>
+        </ul>
+      </nav>
+    </div>
+    <div class="foot">
+      <p class="hint">Versión POS offline-first. Los datos se respaldan localmente al cerrar el día.</p>
+      <p><a href="#">Admin Django</a></p>
+    </div>
+  </aside>
+
+  <div class="content">
+    <header class="topbar">
+      <button type="button" class="menu-btn" id="menu-btn" aria-expanded="false" aria-controls="sidebar">Menú</button>
+      <span class="who">
+        <span class="avatar" aria-hidden="true">DR</span>
+        <span><b>Diana Marcela Restrepo</b><br><span class="role">Admin (dueña)</span></span>
+      </span>
+      <button type="button" class="logout">Cerrar sesión</button>
+    </header>
+
+    <main class="main">
+
+      <p class="boardnote">Pantalla poblada con anotaciones: el aviso R9 y el error de negocio R11 están renderizados sobre sus propios elementos, cada uno con su anotación. No hay copias alternativas de la pantalla.</p>
+
+      <div class="page">
+
+        <div class="pagehead">
+          <h1>Nuevo socio</h1>
+          <span class="count">Alta de socio · todo obligatorio excepto la foto</span>
+        </div>
+
+        <form action="#" method="post" novalidate>
+
+          <!-- S3 — Foto. El copy normativo y la prohibición del documento viven en
+               .photocopy y en la anotación S3 al pie de la sección; acá sólo se declara
+               la estructura del bloque. -->
+          <section class="formblock" aria-labelledby="foto-t">
+            <h2 class="block-title" id="foto-t">Foto del socio</h2>
+            <p class="block-sub">Opcional · una por socio · se reemplaza cuando haga falta</p>
+            <div class="photo">
+              <span class="pic" aria-hidden="true">
+                <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="8.5" r="3.5"/><path d="M5 19.5c1.2-3.2 3.9-5 7-5s5.8 1.8 7 5"/></svg>
+              </span>
+              <div>
+                <p class="photocopy">Retrato del socio: la cara, nunca el documento de identidad.</p>
+                <p class="photometa">La foto se ve por los tres roles y la baja la conserva. Los metadatos de ubicación se quitan al guardar.</p>
+                <button type="button" class="btn btn-ghost btn-sm" style="margin-top:var(--space-tight)">Elegir foto</button>
+              </div>
+            </div>
+            <p class="rule">S3 — el control dice <b>retrato</b> y nombra la prohibición del documento por copia, no por icono de escaneo.</p>
+          </section>
+
+          <!-- Datos del socio: los campos que issue #5 pide, con el contrato de campo
+               del sistema (36px, --panel, --line-strong, label --muted, foco --accent). -->
+          <section class="formblock" aria-labelledby="datos-t">
+            <h2 class="block-title" id="datos-t">Datos del socio</h2>
+            <p class="block-sub">Se guardan tal como se escriben; el documento solo lo edita después un administrador.</p>
+            <div class="fgrid">
+
+              <div class="field">
+                <label class="flabel" for="nombre">Nombre</label>
+                <input type="text" id="nombre" value="Juana" autocomplete="given-name">
+              </div>
+
+              <div class="field">
+                <label class="flabel" for="apellidos">Apellidos</label>
+                <input type="text" id="apellidos" value="Pinzón Ardila" autocomplete="family-name">
+              </div>
+
+              <div class="field">
+                <span class="flabel" id="tipodoc-l">Tipo de documento</span>
+                <div class="seg" role="group" aria-labelledby="tipodoc-l">
+                  <button type="button" aria-pressed="true">CC</button>
+                  <button type="button" aria-pressed="false">TI</button>
+                  <button type="button" aria-pressed="false">CE</button>
+                  <button type="button" aria-pressed="false">Pasaporte</button>
+                </div>
+              </div>
+
+              <div class="field">
+                <label class="flabel" for="numdoc">Número de documento</label>
+                <input type="text" id="numdoc" class="doc" value="1.028.337.465" autocomplete="off" inputmode="numeric">
+              </div>
+
+              <!-- R11 — mayoría de edad: error de NEGOCIO sobre la fecha, no de formato.
+                   La fecha 2009-05-12 es una fecha real; lo que falla es la regla del alta.
+                   Mismo campo, mismo trío de estado inválido (borde --danger + aria-invalid +
+                   role="alert"), pero otro mensaje y otra lógica que el error de formato.
+                   Sin autocompletar: quien tipea es el staff, no el socio, así que el navegador
+                   ofrecería la fecha del operario y no la del titular. -->
+              <div class="field invalid">
+                <label class="flabel" for="fnac">Fecha de nacimiento</label>
+                <input type="text" id="fnac" class="doc" value="12/05/2009" aria-invalid="true"
+                       aria-describedby="fnac-err" autocomplete="off">
+                <p class="errline" id="fnac-err" role="alert">
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7.5v5.5M12 15.5v1"/></svg>
+                  Tiene 17 años: el alta solo admite mayores de 18.
+                </p>
+                <p class="rule">R11 — error de <b>negocio</b> (mayoría de edad), no de formato: la fecha es real, la regla es la que falla. El error de formato del mismo campo sería otro mensaje («La fecha no es una fecha real; revisá día y mes») con el mismo trío de estado; lo que no se comparte es la lógica que lo dispara.</p>
+              </div>
+
+              <div class="field">
+                <label class="flabel" for="tel">Teléfono</label>
+                <input type="tel" id="tel" class="doc" value="317 408 2936" autocomplete="tel" inputmode="tel">
+              </div>
+
+              <div class="field full">
+                <label class="flabel" for="correo">Correo <span class="opt">(opcional)</span></label>
+                <input type="email" id="correo" value="juana.pinzon@gmail.com" autocomplete="email">
+              </div>
+
+            </div>
+            <p class="rule">Campos con la regla del sistema: alto <b>36px</b> con <b>line-height:16px</b>, fondo <b>--panel</b>, borde <b>--line-strong</b>, etiqueta <b>--muted</b>, foco <b>--accent</b>. Documento y teléfono en mono con <b>tabular-nums</b>.</p>
+          </section>
+
+          <!-- R9 — aviso de teléfono duplicado: advisory propio, fuera del campo.
+               El campo Teléfono queda intacto: sin --danger, sin aria-invalid. -->
+          <div class="advisory" role="status">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 7.5v.5"/></svg>
+            <p style="margin:0">Ya existe otro socio con el teléfono <b class="num">317 408 2936</b>: puede ser un familiar. Se avisa, pero <b>no bloquea el alta</b>.</p>
+          </div>
+
+          <!-- R12 — contacto de emergencia: bloque obligatorio de cuatro campos,
+               un grupo visual (fieldset + legend), no cuatro campos sueltos. -->
+          <section class="formblock" aria-labelledby="emerg-t">
+            <h2 class="block-title" id="emerg-t">Contacto de emergencia</h2>
+            <fieldset class="emerg">
+              <legend>Obligatorio · los cuatro datos</legend>
+              <div class="fgrid">
+                <div class="field">
+                  <label class="flabel" for="em-nombres">Nombres</label>
+                  <input type="text" id="em-nombres" value="Carmen Elena" autocomplete="off">
+                </div>
+                <div class="field">
+                  <label class="flabel" for="em-apellidos">Apellidos</label>
+                  <input type="text" id="em-apellidos" value="Restrepo Vélez" autocomplete="off">
+                </div>
+                <div class="field">
+                  <label class="flabel" for="em-tel">Teléfono</label>
+                  <input type="tel" id="em-tel" class="doc" value="310 452 6781" inputmode="tel">
+                </div>
+                <div class="field">
+                  <label class="flabel" for="em-parentesco">Parentesco</label>
+                  <div class="selwrap">
+                    <select id="em-parentesco">
+                      <option selected>Madre</option>
+                      <option>Padre</option>
+                      <option>Hermano/a</option>
+                      <option>Pareja</option>
+                      <option>Otro</option>
+                    </select>
+                    <svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M7 10l5 5 5-5"/></svg>
+                  </div>
+                </div>
+              </div>
+            </fieldset>
+            <p class="rule">R12 — los cuatro campos son <b>obligatorios</b>, uno por superficie <b>--panel-2</b> con la obligación dicha en el <b>legend</b>: un grupo pintado por escalón, no cuatro campos vecinos con un borde flojo.</p>
+          </section>
+
+          <div class="actions">
+            <button type="submit" class="btn btn-primary">Guardar socio</button>
+            <button type="button" class="btn btn-ghost">Cancelar</button>
+            <span class="cancelnote">Guardar no crea membresía: eso se hace desde el socio guardado.</span>
+          </div>
+          <p class="rule">S5 — nada de membresía acá: la insignia «sin membresía vigente» es de issue #6 y el alta no la dibuja.</p>
+
+        </form>
+      </div>
+    </main>
+  </div>
+
+  <div class="scrim" aria-hidden="true"></div>
+</div>
+
+<script src="shell.js"></script>
+
+</body>
+</html>

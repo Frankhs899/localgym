@@ -1,0 +1,333 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Estados de campo · Sistema de diseño LocalGym</title>
+<style>
+    /* Self-hosted: latin subset, SIL OFL 1.1 (frontend/public/fonts/*-OFL.txt).
+       The POS runs on a gym PC with no internet, so no font may leave the machine. */
+    @font-face{font-family:"Inter";font-style:normal;font-weight:400 700;font-display:swap;src:url("../../frontend/public/fonts/inter-latin-normal.woff2") format("woff2")}
+    @font-face{font-family:"Playfair Display";font-style:normal;font-weight:400 900;font-display:swap;src:url("../../frontend/public/fonts/playfair-display-latin-normal.woff2") format("woff2")}
+    @font-face{font-family:"Playfair Display";font-style:italic;font-weight:400 900;font-display:swap;src:url("../../frontend/public/fonts/playfair-display-latin-italic.woff2") format("woff2")}
+    @font-face{font-family:"JetBrains Mono";font-style:normal;font-weight:400 700;font-display:swap;src:url("../../frontend/public/fonts/jetbrains-mono-latin-normal.woff2") format("woff2")}
+  </style>
+<style>
+  :root{
+    /* Escalera neutra del board 02, tal cual: este board no introduce tokens,
+       muestra estados del input con el conjunto ya ratificado. */
+    --bg:#080A0C;
+    --panel:#101317;
+    --panel-2:#171A1F;
+    --line:#22262C;
+    --line-strong:#2E333A;
+    --surface-invert:#FFFFFF;
+    --scrim:rgba(4,6,9,.55);
+    --shell:#0B0E11;
+    --text:#F3F5F7;
+    --muted:#A0A6AF;
+    --text-2:#C6CBD4;
+    --faint:#7C828D;
+    --accent:#EFFF00;
+    --accent-soft:rgba(239,255,0,.12);
+    --accent-ink:#0A0C11;
+    --accent-hover:#DCEB00;
+    --ok-bg:#0E2A22;
+    --ok-line:#2B5C4A;
+    --ok-text:#6FD3A0;
+    --off-bg:#191C21;
+    --off-line:#2E333A;
+    --off-text:#C3C8D0;
+    --danger:#FF7A6E;
+
+    --fs-label:11px;
+    --fs-meta:12px;
+    --fs-body:14px;
+    --fs-head:16px;
+    --fs-title:20px;
+
+    --radius-control:4px;
+    --radius-panel:10px;
+    --radius-pill:999px;
+
+    --space-unit:4px;
+    --space-tight:calc(var(--space-unit) * 1);
+    --space-inset:calc(var(--space-unit) * 2);
+    --space-stack:calc(var(--space-unit) * 3);
+    --space-group:calc(var(--space-unit) * 4);
+    --space-section:calc(var(--space-unit) * 6);
+    --space-page:calc(var(--space-unit) * 8);
+    --space-hero:calc(var(--space-unit) * 12);
+
+    --font-display:"Playfair Display",Georgia,"Times New Roman",serif;
+    --font-ui:"Inter",system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;
+    --font-mono:"JetBrains Mono",ui-monospace,"Cascadia Mono",Consolas,"Liberation Mono",Menlo,monospace;
+  }
+  *{box-sizing:border-box}
+  html{background:var(--bg)}
+  body{
+    margin:0;
+    color:var(--text);
+    background:var(--bg);
+    font-family:var(--font-ui);
+    font-size:var(--fs-body);
+    line-height:1.45;
+  }
+  .num,.doc{font-family:var(--font-mono);font-variant-numeric:tabular-nums}
+  :focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+  .sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;border:0}
+  button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
+
+  /* Shell (tomado del board 04): este board de componentes usa el mismo marco
+     de página que cualquier pantalla pequeña del diseño. */
+  .shell{display:flex;min-height:100vh}
+  .sidebar{
+    width:230px;flex:none;background:var(--shell);
+    border-right:1px solid var(--line-strong);
+    display:flex;flex-direction:column;justify-content:space-between;
+    padding:var(--space-group) var(--space-stack);
+  }
+  .brand{display:flex;align-items:center;gap:var(--space-inset);font-family:var(--font-display);font-size:var(--fs-head);font-weight:700;padding:0 var(--space-inset);margin:0 0 var(--space-group);color:var(--text)}
+  .brand svg{background:var(--surface-invert);color:var(--accent-ink);border-radius:var(--radius-control);padding:var(--space-tight);flex:none}
+  .nav ul{list-style:none;margin:0;padding:0;display:grid;gap:var(--space-tight)}
+  .nav a{
+    display:block;padding:var(--space-inset);border-radius:var(--radius-control);
+    color:var(--text);text-decoration:none;font-size:var(--fs-body);
+    transition:background .12s ease,color .12s ease;
+  }
+  .nav a:hover{background:var(--panel);color:var(--text)}
+  .nav .group{font-size:var(--fs-label);text-transform:uppercase;letter-spacing:.08em;color:var(--muted);padding:var(--space-group) var(--space-inset) var(--space-tight)}
+  .sidebar .foot{font-family:var(--font-mono);padding:0 var(--space-inset);font-size:var(--fs-meta);color:var(--text-2)}
+  .sidebar .foot .hint{line-height:1.5;margin-bottom:var(--space-inset)}
+  .sidebar .foot a{color:var(--text-2);text-decoration:underline}
+  .sidebar .foot a:hover{color:var(--text)}
+
+  .content{flex:1;min-width:0;display:flex;flex-direction:column}
+  .topbar{
+    position:sticky;top:0;z-index:20;
+    display:flex;align-items:center;gap:var(--space-stack);
+    padding:var(--space-inset) var(--space-section);background:var(--panel);border-bottom:1px solid var(--line);
+  }
+  .topbar .who{margin-left:auto;display:flex;align-items:center;gap:var(--space-inset);font-size:var(--fs-body)}
+  .who .avatar{
+    width:30px;height:30px;border-radius:var(--radius-pill);flex:none;
+    background:var(--panel-2);border:1px solid var(--line-strong);color:var(--text);
+    display:grid;place-items:center;font-size:var(--fs-meta);font-weight:700;
+  }
+  .who b{font-weight:600}
+  .who .role{color:var(--text-2);font-size:var(--fs-meta)}
+  .logout{padding:var(--space-tight) var(--space-stack);border:1px solid var(--line-strong);border-radius:var(--radius-control);font-size:var(--fs-meta);color:var(--text-2)}
+  .logout:hover{color:var(--text);background:var(--panel-2)}
+  .menu-btn{display:none;padding:var(--space-inset) var(--space-stack);border:1px solid var(--line-strong);border-radius:var(--radius-control);font-size:var(--fs-body)}
+  .main{flex:1;min-width:0}
+
+  /* --- Board de componentes: cuatro estados del mismo campo --- */
+  .boardnote{margin:0;padding:var(--space-group) var(--space-section) 0;font-size:var(--fs-meta);color:var(--muted)}
+  .variants{
+    display:grid;grid-template-columns:repeat(2,minmax(0,420px));
+    gap:var(--space-section);justify-content:start;
+    padding:var(--space-group) var(--space-section) var(--space-page);align-items:start;
+  }
+  .caption{
+    margin:0 0 var(--space-inset);font-size:var(--fs-label);font-weight:600;
+    text-transform:uppercase;letter-spacing:.08em;color:var(--muted);
+  }
+  .state{position:relative;min-width:0}
+
+  /* El campo es literal la regla del Input del sistema: fondo --panel, borde
+     --line-strong, --radius-control, 36px con line-height:16px, foco --accent.
+     El número de documento es dato monoespaciado con tabular-nums. */
+  /* .docwrap es el envoltorio de solo el input: análogo al .passwrap del login, que
+     también contiene únicamente al control. El candado se centra contra el input de
+     36px, no contra el bloque label+input. */
+  .docwrap{position:relative}
+  .docfield input{
+    width:100%;min-height:36px;padding:var(--space-inset) var(--space-stack);
+    font-family:var(--font-mono);font-variant-numeric:tabular-nums;
+    font-size:var(--fs-body);line-height:16px;
+    background:var(--panel);border:1px solid var(--line-strong);border-radius:var(--radius-control);
+    color:var(--text);
+  }
+  .docfield input::placeholder{color:var(--faint)}
+  .statelabel{display:block;margin-bottom:var(--space-tight);font-size:var(--fs-label);text-transform:uppercase;letter-spacing:.06em;color:var(--muted)}
+
+  /* --- Estado 1 · editable: el control base, sin nada extra --- */
+  /* Valor --text sobre --panel: 17.04:1. */
+
+  /* --- Estado 2 · solo lectura: candado --- */
+  /* El candado dice "se ve, no se cambia": glifo en --muted (7.60:1 sobre --panel)
+     anclado right:6px, la excepción de geometría compartida con el .reveal del login.
+     La caja del glifo sale de --fs-meta (12px hoy), el paso que ya ancla al control de
+     revelar, y el campo reserva el ancho del glifo con un calc() de tokens en su padding
+     derecho: glifo (--fs-meta) + --space-tight de aire + el 6px de anclaje. La reserva se
+     re-mide si cambia el glifo o la tipografía. El valor sigue siendo dato: --text-2
+     (11.44:1 sobre --panel), el mismo escalón del email en la fila. Borde y fondo quedan
+     como en el campo de cualquiera; nada de --danger ni opacity. */
+  .docfield.readonly input{color:var(--text-2);padding-right:calc(var(--fs-meta) + var(--space-tight) + 6px)}
+  .lock{
+    position:absolute;right:6px;top:50%;transform:translateY(-50%);
+    width:var(--fs-meta);height:var(--fs-meta);
+    color:var(--muted);pointer-events:none;
+  }
+
+  /* --- Estado 3 · deshabilitado: la acción no aplica --- */
+  /* Sin valor que leer: opacity .45 es el valor propio del botón deshabilitado de
+     board 02 (02-neutral-signal.html:109); el vacío dice que dentro no hay dato. */
+  .docfield.disabled input{opacity:.45;cursor:not-allowed}
+
+  /* --- Estado 4 · inválido --- */
+  /* Los tres van juntos o el estado miente: borde --danger en el control,
+     aria-invalid en el control y el mensaje en un nodo role="alert" apuntado por
+     aria-describedby. El mensaje es --danger: 7.33:1 sobre --panel, sigue en AA. */
+  .docfield.invalid input{border-color:var(--danger)}
+
+  .rule{margin:var(--space-tight) 0 0;font-size:var(--fs-meta);color:var(--muted)}
+  .rule b{color:var(--text-2);font-weight:600}
+  .nota{margin:var(--space-tight) 0 0;font-size:var(--fs-meta);color:var(--text-2)}
+  .errline{
+    display:flex;align-items:flex-start;gap:var(--space-inset);margin:var(--space-tight) 0 0;
+    font-size:var(--fs-meta);color:var(--danger);
+  }
+  .errline svg{flex:none;margin-top:1px}
+
+  /* --- Responsive (reglas del shell) --- */
+  @media (max-width: 900px){
+    .sidebar{
+      position:fixed;inset:49px auto 0 0;width:260px;z-index:40;
+      transform:translateX(-105%);transition:transform .18s ease;
+      border-right:1px solid var(--line-strong);
+    }
+    body.nav-open .sidebar{transform:none}
+    .menu-btn{display:inline-block}
+    .scrim{position:fixed;inset:49px 0 0;background:var(--scrim);z-index:35;display:none}
+    body.nav-open .scrim{display:block}
+  }
+  @media (max-width: 700px){
+    .topbar{padding:var(--space-inset) var(--space-stack)}
+    .variants{grid-template-columns:minmax(0,420px);padding:var(--space-stack) var(--space-stack) var(--space-section)}
+    .boardnote{padding:var(--space-stack) var(--space-stack) 0}
+  }
+  @media (prefers-reduced-motion: reduce){
+    *{transition:none !important;animation:none !important}
+  }
+</style>
+</head>
+<body>
+
+<div class="shell">
+
+  <aside class="sidebar" id="sidebar" aria-label="Navegación de secciones">
+    <div>
+      <p class="brand">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M6.5 6.5v11M17.5 6.5v11M3 9v6M21 9v6M9 12h6"/></svg>
+        LocalGym
+      </p>
+      <nav class="nav" aria-label="Secciones">
+        <ul>
+          <li><a href="#">Inicio</a></li>
+          <li><a href="#">Socios</a></li>
+          <li><a href="#">Membresías</a></li>
+          <li><a href="#">Pagos</a></li>
+          <li><a href="#">Dashboard</a></li>
+          <li><a href="#">Respaldos</a></li>
+          <li><a href="#">Mi perfil</a></li>
+        </ul>
+      </nav>
+    </div>
+    <div class="foot">
+      <p class="hint">Versión POS offline-first. Los datos se respaldan localmente al cerrar el día.</p>
+      <p><a href="#">Admin Django</a></p>
+    </div>
+  </aside>
+
+  <div class="content">
+    <header class="topbar">
+      <button type="button" class="menu-btn" id="menu-btn" aria-expanded="false" aria-controls="sidebar">Menú</button>
+      <span class="who">
+        <span class="avatar" aria-hidden="true">DR</span>
+        <span><b>Diana Marcela Restrepo</b><br><span class="role">Admin (dueña)</span></span>
+      </span>
+      <button type="button" class="logout">Cerrar sesión</button>
+    </header>
+
+    <main class="main">
+
+      <!-- No es una pantalla: muestra el componente. Alta, detalle y baja
+           de socio se dibujan en sus propios artboards (#44 T3/T4/T5). -->
+      <p class="boardnote">Board de componentes: los cuatro estados del campo «Documento del socio» sobre los tokens del sistema, sin introducir uno nuevo.</p>
+
+      <div class="variants">
+
+        <!-- Estado 1: editable. El input base del sistema, sin nada extra. -->
+        <section class="state" aria-labelledby="cap-editable">
+          <p class="caption" id="cap-editable">Editable</p>
+          <div class="docfield">
+            <label class="statelabel" for="doc-editable">Documento del socio</label>
+            <input type="text" id="doc-editable" class="doc" value="30.123.456" autocomplete="off" inputmode="numeric">
+          </div>
+          <!-- Medido: valor --text 17.04:1 sobre --panel. -->
+          <p class="rule">El valor se escribe y se corrige; es el control base del sistema, sin nada extra.</p>
+        </section>
+
+        <!-- Estado 2: solo lectura (candado). El significado va en el markup:
+             readonly + aria-readonly + explicación por aria-describedby. -->
+        <section class="state" aria-labelledby="cap-readonly">
+          <p class="caption" id="cap-readonly">Solo lectura (candado)</p>
+          <div class="docfield readonly">
+            <label class="statelabel" for="doc-readonly">Documento del socio</label>
+            <div class="docwrap">
+              <input type="text" id="doc-readonly" class="doc" value="30.123.456" readonly
+                     aria-readonly="true" aria-describedby="doc-readonly-expl" autocomplete="off" inputmode="numeric">
+              <svg class="lock" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                <rect x="5" y="11" width="14" height="9" rx="1.5"/>
+                <path d="M8.5 11V8a3.5 3.5 0 0 1 7 0V11"/>
+              </svg>
+            </div>
+          </div>
+          <p class="nota" id="doc-readonly-expl" role="note">El documento lo edita un administrador; tu rol lo ve pero no lo modifica.</p>
+          <!-- Medido: valor --text-2 11.44:1 sobre --panel; candado --muted 7.60:1;
+               anclaje right:6px con reserva calc(--fs-meta + --space-tight + 6px). -->
+          <p class="rule">El valor se ve, no se cambia: candado <b>--muted</b> anclado <b>right:6px</b>, nada de <b>opacity</b> ni <b>--danger</b>.</p>
+        </section>
+
+        <!-- Estado 3: deshabilitado. Otro significado: la acción no aplica y
+             el valor no tiene que poder leerse. -->
+        <section class="state" aria-labelledby="cap-disabled">
+          <p class="caption" id="cap-disabled">Deshabilitado</p>
+          <div class="docfield disabled">
+            <label class="statelabel" for="doc-disabled">Documento del socio</label>
+            <input type="text" id="doc-disabled" value="" disabled autocomplete="off">
+          </div>
+          <!-- El campo queda vacío a propósito: sin valor, la opacidad reemplaza al dato. -->
+          <p class="rule">La acción no aplica: <b>opacity:.45</b> sobre un campo sin valor, como el botón deshabilitado de board 02.</p>
+        </section>
+
+        <!-- Estado 4: inválido. Borde --danger, aria-invalid y el mensaje en
+             role="alert", apuntado por aria-describedby: los tres juntos. -->
+        <section class="state" aria-labelledby="cap-invalid">
+          <p class="caption" id="cap-invalid">Inválido</p>
+          <div class="docfield invalid">
+            <label class="statelabel" for="doc-invalid">Documento del socio</label>
+            <input type="text" id="doc-invalid" class="doc" value="30.123.45" aria-invalid="true"
+                   aria-describedby="doc-invalid-err" autocomplete="off" inputmode="numeric">
+          </div>
+          <p class="errline" id="doc-invalid-err" role="alert">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7.5v5.5M12 15.5v1"/></svg>
+            El número de documento no está completo; revisá el formato.
+          </p>
+          <!-- Medido: mensaje --danger 7.33:1 sobre --panel; el borde también --danger,
+               pero el valor dentro se queda en --text (sigue siendo dato, no error). -->
+          <p class="rule">Borde <b>--danger</b> + <b>aria-invalid</b> + mensaje <b>role="alert"</b>: los tres cambian juntos o el estado miente.</p>
+        </section>
+
+      </div>
+    </main>
+  </div>
+
+  <div class="scrim" aria-hidden="true"></div>
+</div>
+
+<script src="shell.js"></script>
+
+</body>
+</html>

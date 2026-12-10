@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test'
 
-// R3-001 (L41): the field contract that `pages/Login.jsx` and `pages/Perfil.jsx`
+// R3-001 (L41): the field contract that `pages/Login.jsx` and `pages/Profile.jsx`
 // copy by hand is documented in a comment and asserted nowhere, so the three
 // regressions T7 actually measured are unguarded. Each probe below rebuilds the
 // exact failure it guards against and asserts on the *painted* result — computed
@@ -236,16 +236,16 @@ test('P1 · the field is 36 px tall, so `min-height` binds on the base-4 scale',
   // The same contract on the other screen, because `fieldClass` there is a copy
   // and not an import: that duplicate is what can drift silently (R2-001).
   await boot(page, { authed: true })
-  await page.goto('/perfil')
-  const perfilField = page.locator('#perfil-current')
-  await expect(perfilField).toBeVisible()
-  const perfil = await perfilField.evaluate((element) => ({
+  await page.goto('/profile')
+  const profileField = page.locator('#profile-current')
+  await expect(profileField).toBeVisible()
+  const profile = await profileField.evaluate((element) => ({
     lineHeight: getComputedStyle(element).lineHeight,
     minHeight: getComputedStyle(element).minHeight,
   }))
-  expect(perfil.minHeight).toBe('36px')
-  expect(perfil.lineHeight).toBe('16px')
-  expect((await perfilField.boundingBox()).height).toBe(36)
+  expect(profile.minHeight).toBe('36px')
+  expect(profile.lineHeight).toBe('16px')
+  expect((await profileField.boundingBox()).height).toBe(36)
 })
 
 test('P2 · keyboard focus paints the accent ring', async ({ page }) => {
@@ -264,13 +264,13 @@ test('P2 · keyboard focus paints the accent ring', async ({ page }) => {
   // Mi perfil renders inside the shell, which owns the ring for that subtree
   // (`components/Shell.jsx`), so it needs its own reading.
   await boot(page, { authed: true })
-  await page.goto('/perfil')
-  await expect(page.locator('#perfil-current')).toBeVisible()
-  await tabUntilFocused(page, 'perfil-current')
-  const perfilRing = await outlineOf(page.locator('#perfil-current'))
-  expect(perfilRing.style).not.toBe('none')
-  expect(perfilRing.width).toBe('2px')
-  expect(perfilRing.color).toBe(TOKEN_ACCENT)
+  await page.goto('/profile')
+  await expect(page.locator('#profile-current')).toBeVisible()
+  await tabUntilFocused(page, 'profile-current')
+  const profileRing = await outlineOf(page.locator('#profile-current'))
+  expect(profileRing.style).not.toBe('none')
+  expect(profileRing.width).toBe('2px')
+  expect(profileRing.color).toBe(TOKEN_ACCENT)
 })
 
 test('P3 · typed text resolves to the text token and stays legible on the field', async ({
@@ -294,13 +294,13 @@ test('P3 · typed text resolves to the text token and stays legible on the field
   expect(login.ratio).toBeGreaterThanOrEqual(4.5)
 
   await boot(page, { authed: true })
-  await page.goto('/perfil')
-  const perfilField = page.locator('#perfil-current')
-  await expect(perfilField).toBeVisible()
-  await perfilField.fill('secreta')
-  const perfil = await textContrastOf(perfilField)
-  expect(perfil.foreground).toBe(TOKEN_TEXT)
-  expect(perfil.ratio).toBeGreaterThanOrEqual(4.5)
+  await page.goto('/profile')
+  const profileField = page.locator('#profile-current')
+  await expect(profileField).toBeVisible()
+  await profileField.fill('secreta')
+  const profile = await textContrastOf(profileField)
+  expect(profile.foreground).toBe(TOKEN_TEXT)
+  expect(profile.ratio).toBeGreaterThanOrEqual(4.5)
 })
 
 test('P4 · typing in a field clears that field’s error and nothing else', async ({
@@ -381,41 +381,41 @@ test('P4 · typing in a field clears that field’s error and nothing else', asy
       }),
     }),
   )
-  await page.goto('/perfil')
-  const perfilCurrent = page.locator('#perfil-current')
-  const perfilNew = page.locator('#perfil-new')
-  const currentError = page.locator('#perfil-current-error')
-  const newError = page.locator('#perfil-new-error')
-  await perfilCurrent.fill('vieja')
-  await perfilNew.fill('1234')
+  await page.goto('/profile')
+  const profileCurrent = page.locator('#profile-current')
+  const profileNew = page.locator('#profile-new')
+  const currentError = page.locator('#profile-current-error')
+  const newError = page.locator('#profile-new-error')
+  await profileCurrent.fill('vieja')
+  await profileNew.fill('1234')
   await page.getByRole('button', { name: 'Guardar cambios' }).click()
 
   await expect(currentError).toHaveText('La contraseña actual no es correcta.')
   await expect(newError).toHaveText('Muy corta. Usá al menos 8 caracteres.')
   await expect(page.getByRole('alert')).toHaveCount(2)
-  expect(await borderOf(perfilCurrent)).toBe(TOKEN_DANGER)
-  expect(await borderOf(perfilNew)).toBe(TOKEN_DANGER)
+  expect(await borderOf(profileCurrent)).toBe(TOKEN_DANGER)
+  expect(await borderOf(profileNew)).toBe(TOKEN_DANGER)
 
   // One typed character clears the current-password field only: its key leaves
   // `fieldErrors`, which drops its border, its wiring and its node together.
-  await perfilCurrent.press('x')
-  expect(await borderOf(perfilCurrent)).toBe(TOKEN_LINE_STRONG)
-  expect(await ariaStateOf(perfilCurrent)).toEqual({
+  await profileCurrent.press('x')
+  expect(await borderOf(profileCurrent)).toBe(TOKEN_LINE_STRONG)
+  expect(await ariaStateOf(profileCurrent)).toEqual({
     invalid: null,
     describedBy: null,
   })
   await expect(currentError).toHaveCount(0)
-  expect(await borderOf(perfilNew)).toBe(TOKEN_DANGER)
-  expect(await ariaStateOf(perfilNew)).toEqual({
+  expect(await borderOf(profileNew)).toBe(TOKEN_DANGER)
+  expect(await ariaStateOf(profileNew)).toEqual({
     invalid: 'true',
-    describedBy: 'perfil-new-error',
+    describedBy: 'profile-new-error',
   })
   await expect(newError).toBeVisible()
   await expect(page.getByRole('alert')).toHaveCount(1)
 
-  await perfilNew.press('x')
-  expect(await borderOf(perfilNew)).toBe(TOKEN_LINE_STRONG)
-  expect(await ariaStateOf(perfilNew)).toEqual({
+  await profileNew.press('x')
+  expect(await borderOf(profileNew)).toBe(TOKEN_LINE_STRONG)
+  expect(await ariaStateOf(profileNew)).toEqual({
     invalid: null,
     describedBy: null,
   })
@@ -431,7 +431,7 @@ test('P5 · the reveal label follows the state on all three password fields', as
   // `aria-label` following the visible text and `aria-pressed` kept as the state
   // (the owner's chosen pattern, not the toggle-only one where the name never
   // changes). All three fields are checked because the control has one
-  // implementation in `components/field.jsx` and two screens render it.
+  // implementation in `components/Field.jsx` and two screens render it.
 
   await boot(page, { authed: false })
   await page.goto('/login')
@@ -439,10 +439,10 @@ test('P5 · the reveal label follows the state on all three password fields', as
   await checkRevealSwap(page, 'login-password')
 
   await boot(page, { authed: true })
-  await page.goto('/perfil')
-  await expect(page.locator('#perfil-current')).toBeVisible()
-  await checkRevealSwap(page, 'perfil-current')
-  await checkRevealSwap(page, 'perfil-new')
+  await page.goto('/profile')
+  await expect(page.locator('#profile-current')).toBeVisible()
+  await checkRevealSwap(page, 'profile-current')
+  await checkRevealSwap(page, 'profile-new')
 })
 
 test('P6 · the field reserves room for the reveal control in both label states', async ({
@@ -464,9 +464,9 @@ test('P6 · the field reserves room for the reveal control in both label states'
   await checkReservation(page, 'login-password', 'Ocultar', tight)
 
   await boot(page, { authed: true })
-  await page.goto('/perfil')
-  await expect(page.locator('#perfil-current')).toBeVisible()
-  for (const fieldId of ['perfil-current', 'perfil-new']) {
+  await page.goto('/profile')
+  await expect(page.locator('#profile-current')).toBeVisible()
+  for (const fieldId of ['profile-current', 'profile-new']) {
     await checkReservation(page, fieldId, 'Mostrar', tight)
     await revealControl(page, fieldId).click()
     await checkReservation(page, fieldId, 'Ocultar', tight)
@@ -523,7 +523,7 @@ test('P7 · Login keeps one error node for both fields', async ({ page }) => {
 // P8 pins S4: Mi perfil renders one node per field, each `role="alert"` and each
 // carrying **every** message the backend sent for that field joined with one
 // space. The current-password field used to render only the first message while
-// the new-password field joined them (`Perfil.jsx:141`/`:166` before T2), so a
+// the new-password field joined them (`Profile.jsx:141`/`:166` before T2), so a
 // `[0]` anywhere in the chain is what this probe makes visible. The exact text of
 // both nodes is the leak check: a message that crossed over, or one that went
 // missing, changes one of the two strings as well as the alert count.
@@ -551,12 +551,12 @@ test('P8 · Mi perfil gives every backend message its own field', async ({
       }),
     }),
   )
-  await page.goto('/perfil')
-  const perfilCurrent = page.locator('#perfil-current')
-  const perfilNew = page.locator('#perfil-new')
-  await expect(perfilCurrent).toBeVisible()
-  await perfilCurrent.fill('vieja')
-  await perfilNew.fill('1234')
+  await page.goto('/profile')
+  const profileCurrent = page.locator('#profile-current')
+  const profileNew = page.locator('#profile-new')
+  await expect(profileCurrent).toBeVisible()
+  await profileCurrent.fill('vieja')
+  await profileNew.fill('1234')
   await page.getByRole('button', { name: 'Guardar cambios' }).click()
 
   // Two nodes — one per invalid field — and the form-level node stays out of
@@ -564,8 +564,8 @@ test('P8 · Mi perfil gives every backend message its own field', async ({
   const alerts = page.getByRole('alert')
   await expect(alerts).toHaveCount(2)
 
-  const currentError = page.locator('#perfil-current-error')
-  const newError = page.locator('#perfil-new-error')
+  const currentError = page.locator('#profile-current-error')
+  const newError = page.locator('#profile-new-error')
   await expect(currentError).toHaveAttribute('role', 'alert')
   await expect(newError).toHaveAttribute('role', 'alert')
   await expect(currentError).toHaveText(CURRENT_MESSAGES.join(' '))
@@ -573,12 +573,12 @@ test('P8 · Mi perfil gives every backend message its own field', async ({
 
   // Each field describes its own node and nothing else, which is what keeps the
   // two statements from reading as one shared message on this screen.
-  expect(await ariaStateOf(perfilCurrent)).toEqual({
+  expect(await ariaStateOf(profileCurrent)).toEqual({
     invalid: 'true',
-    describedBy: 'perfil-current-error',
+    describedBy: 'profile-current-error',
   })
-  expect(await ariaStateOf(perfilNew)).toEqual({
+  expect(await ariaStateOf(profileNew)).toEqual({
     invalid: 'true',
-    describedBy: 'perfil-new-error',
+    describedBy: 'profile-new-error',
   })
 })

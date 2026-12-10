@@ -57,6 +57,9 @@ INSTALLED_APPS = [
     'rest_framework',
     # Issue #4: staff accounts with roles (Fase 1 apps live in apps/).
     'apps.accounts',
+    # Issue #5, T1-T2: reusable audit base and the member domain.
+    'apps.core',
+    'apps.members',
 ]
 
 # Issue #4 (S1/S15): the project user is accounts.User. This must stay set
@@ -161,10 +164,44 @@ FRONTEND_DIST = BASE_DIR.parent / 'frontend' / 'dist'
 WHITENOISE_ROOT = FRONTEND_DIST
 STATIC_ROOT = BASE_DIR / 'staticfiles'
 
+# S21/S6: member photos are files under the persistent data directory, never
+# in the repository and never public static files. MEDIA_URL stays empty: the
+# only URL exposed for a photo is the authenticated /api/members/<pk>/photo/
+# endpoint, built by the serializer with reverse().
+MEDIA_ROOT = DATA_DIR / 'media'
+MEDIA_URL = ''
+
 # Default primary key field type
 # https://docs.djangoproject.com/en/5.2/ref/settings/#default-auto-field
 
 DEFAULT_AUTO_FIELD = 'django.db.models.BigAutoField'
+
+# Issue #63 (T6/S6): upload facts reach the console at INFO. A dedicated
+# handler name keeps Django's own default 'console' handler and loggers
+# untouched; disable_existing_loggers=False preserves their behaviour, and
+# no root handler or level is set, so other loggers keep their defaults.
+LOGGING = {
+    'version': 1,
+    'disable_existing_loggers': False,
+    'formatters': {
+        'photo': {
+            'format': '%(asctime)s %(levelname)s %(name)s %(message)s',
+        },
+    },
+    'handlers': {
+        'photo_console': {
+            'class': 'logging.StreamHandler',
+            'formatter': 'photo',
+        },
+    },
+    'loggers': {
+        'apps.members.photos': {
+            'handlers': ['photo_console'],
+            'level': 'INFO',
+            'propagate': False,
+        },
+    },
+}
 
 # Issue #4 (S4/S5): CSRF failures answer 403 as JSON, the only 403 in the
 # API contract, so the SPA can tell them apart from the 404 contract.

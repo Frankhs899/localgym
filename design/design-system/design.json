@@ -30,6 +30,27 @@
       "tradeoff": "El permiso del documento se ve en el diseño: el costo es que las dos variantes comparten la lámina y el panel del profesor convive con el shell del administrador",
       "width": 1440,
       "height": 900
+    },
+    {
+      "file": "05-field-states.html",
+      "title": "Estados de campo: editable, solo lectura, deshabilitado e inválido",
+      "tradeoff": "El candado separa solo lectura de deshabilitado sin segunda croma ni opacidades nuevas, al costo de que la restricción vive en el markup (readonly + aria-readonly): un candado dibujado sin el atributo miente igual que el atributo sin la marca",
+      "width": 1440,
+      "height": 900
+    },
+    {
+      "file": "06-socio-alta.html",
+      "title": "Alta de socio",
+      "tradeoff": "Una sola pantalla poblada con los dos mensajes sobre sus propios elementos — el aviso R9 vive fuera del campo y no bloquea, el error R11 vive en la fecha y sí bloquea —, al costo de que la lámina mezcla la pantalla con anotaciones de regla y el lector tiene que distinguir comentario de UI",
+      "width": 1440,
+      "height": 900
+    },
+    {
+      "file": "07-socio-detalle.html",
+      "title": "Detalle y edición de socio · modal de baja",
+      "tradeoff": "El mismo registro en ficha de lectura, edición y variante recepcion para que la restricción se lea como estado y no como otras pantallas, y también el modal de baja con sus estados; el costo es que la variante recepcion se muestra como componente (el campo con candado), el modal comparte la lámina con la ficha que lo abre en lugar de una pantalla aparte, y las láminas de estado del modal son pintura estática que convive con la UI real",
+      "width": 1440,
+      "height": 900
     }
   ]
 }
