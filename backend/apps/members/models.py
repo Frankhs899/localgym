@@ -131,26 +131,30 @@ class Member(AuditableModel):
         return f'{self.first_name} {self.last_name}'
 
     def save(self, *args, **kwargs):
-        # Normalize on every write so the composite constraint (S9) compares
-        # the same representation the API sees (S10/S16).
-        if self.document_number:
-            self.document_number = normalize_document_number(self.document_number)
-        if self.phone:
-            self.phone = normalize_phone_number(self.phone)
-        # R3-1: only a value the caller writes is normalized. An unchanged
-        # emergency phone stays byte-for-byte as stored, so an unrelated
-        # save() cannot silently rewrite a legacy row (S10).
-        stored_phone = None
+        # R3-1/L13: only a value the caller writes is normalized. A field left
+        # exactly as stored stays byte-for-byte, so an unrelated save() cannot
+        # silently rewrite a legacy row (S10). document_number, phone and
+        # emergency_contact_phone all follow this one rule; clean() and the
+        # serializer keep owning format validation.
+        stored = None
         if self.pk is not None:
-            stored_phone = (
+            stored = (
                 Member.objects.filter(pk=self.pk)
-                .values_list('emergency_contact_phone', flat=True)
+                .values_list('document_number', 'phone', 'emergency_contact_phone')
                 .first()
             )
-        if self.emergency_contact_phone and self.emergency_contact_phone != stored_phone:
-            self.emergency_contact_phone = normalize_phone_number(
-                self.emergency_contact_phone
-            )
+        rules = (
+            ('document_number', normalize_document_number),
+            ('phone', normalize_phone_number),
+            ('emergency_contact_phone', normalize_phone_number),
+        )
+        for index, (field, normalize) in enumerate(rules):
+            value = getattr(self, field)
+            # ``stored is None`` covers both a new member and a pk whose row
+            # no longer exists: .first() returning None means there is nothing
+            # to preserve, so the value normalizes like a fresh write.
+            if value and (stored is None or value != stored[index]):
+                setattr(self, field, normalize(value))
         return super().save(*args, **kwargs)
 
     def clean(self):

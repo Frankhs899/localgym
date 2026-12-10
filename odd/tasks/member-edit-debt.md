@@ -97,6 +97,12 @@ Only `MemberNew.jsx`, `MemberDetail.jsx`, one new shared component under `fronte
 >
 > **Aceptación:** `POST /api/members/` y el `PATCH` con `birth_date: ' '` responden 400 con `{'birth_date': ['Este campo no puede estar en blanco.']}` y no guardan nada; `''`, `31/02/1990`, `no-es-fecha` y una fecha válida conservan su veredicto actual.
 
+**S13 — L13, `save()` tampoco reescribe `document_number` ni `phone` que el llamador no toca (decisión del owner, 2026-12-09).**
+
+> **Deuda registrada en L13:** «`document_number` y `phone` siguen normalizándose sin comparar con el valor guardado, con la misma latencia de reescritura que tenía R3-1 antes de este cambio.»
+>
+> **Decisión:** aplicar a esos dos campos la misma regla que S11 fijó para el teléfono de emergencia: normalizar solo cuando el socio es nuevo o el valor de la instancia difiere del guardado; si es idéntico al guardado, dejarlo exactamente como está. `clean()` no cambia, no hay backfill, y la validación de formato sigue viviendo en el serializer y en `clean()`.
+
 ## Tasks — unit A
 
 | ID | Specs | Task | Commit |
@@ -122,6 +128,7 @@ Only `MemberNew.jsx`, `MemberDetail.jsx`, one new shared component under `fronte
 | T9 | S9 | RED then GREEN: an empty `birth_date` answers the blank message while `31/02/1990` and `no-es-fecha` keep the format message, and neither saves | `fix(members): answer a missing birth date with the required copy (#72)` |
 | T10 | S8, S9, S10 | PRESERVE: the backend suite and `ruff` from `backend/`; the existing member model, serializer and API tests keep their verdicts | same as T9 |
 | T11 | S11, S12 | RED then GREEN: una fila vieja conserva el teléfono de emergencia exacto tras `.save()` y `PATCH` de otro campo; `' '` en `birth_date` da el mensaje de blanco en POST y PATCH. PRESERVE: alta y PATCH que sí escriben el teléfono lo normalizan; `''`, los formatos inválidos y una fecha válida mantienen su veredicto | same as T10 |
+| T12 | S13 | RED then GREEN: una fila con `document_number` y `phone` guardados sin normalizar conserva ambos byte a byte tras un `.save()` que solo cambia otro campo. PRESERVE: el alta los normaliza; un cambio real de cualquiera de los dos lo normaliza; la unicidad de `(document_type, document_number)` y los mensajes de `clean()`/serializer no cambian | `issue/72-l13-normalization`, one commit |
 
 ## Log
 
@@ -165,3 +172,5 @@ R3-1 and R3-2 are open follow-up decisions, not blockers: the S10 fence forbids 
 RED, antes de tocar el código: `.venv/Scripts/python manage.py test apps.members.tests.test_unit_b_probes` → `Ran 20 tests in 7.829s`, `FAILED (failures=5)`; tres fallos de fecha con espacios (dos de POST y uno de PATCH, con el mensaje de formato donde debía estar el de blanco) y dos de reescritura (modelo y API, `'' != 'no-es-un-telefono'`). GREEN: el mismo comando → `Ran 20 tests in 7.783s`, `OK`; el único ajuste fue excluir `updated_by` del snapshot del probe de API, porque ese campo sí cambia por auditoría, sin modificar ninguna expectativa previa.
 
 PRESERVE: los probes preexistentes de alta y PATCH que normalizan, de `''`, de fechas inválidas y de fecha válida siguen pasando; `.venv/Scripts/python manage.py test` → `Ran 214 tests in 80.336s`, `OK`; `.venv/Scripts/python -m ruff check .` → `All checks passed!`. Riesgo reportado y dejado fuera de alcance: `document_number` y `phone` siguen normalizándose sin comparar con el valor guardado, con la misma latencia de reescritura que tenía R3-1 antes de este cambio.
+
+**L14** — Pedido del owner (2026-12-09): «Arranquemos por los pendientes», respondiendo a la lista de pendientes del cierre anterior. El primer ítem con trabajo de código es la deuda que L13 dejó registrada: «`document_number` y `phone` siguen normalizándose sin comparar con el valor guardado, con la misma latencia de reescritura que tenía R3-1 antes de este cambio». Alcance: extender el patrón de S11 a esos dos campos, sin tocar `clean()`, sin backfill y sin cambios de copia.
