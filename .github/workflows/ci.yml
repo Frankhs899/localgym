@@ -1,12 +1,16 @@
-# LocalGym CI (issue #2): runs on pushes and PRs to dev and main.
+# LocalGym CI (issue #2): runs on pushes to dev and main, and on every PR.
 # Branch strategy: see README (Estrategia de ramas).
 name: CI
 
 on:
   push:
     branches: [dev, main]
+  # No base filter on purpose (owner decision, 2026-12-11): a PR stacked on
+  # another feature branch starts no run — its base changing is an `edited`
+  # event and none of the default pull_request activity types fire, so the
+  # chained PRs #80-#84 needed a close/reopen to get checks at all. Every PR
+  # gets CI regardless of its base; push stays limited to dev and main.
   pull_request:
-    branches: [dev, main]
 
 # One in-flight run per ref: a superseded push/PR cancels the older run
 # of that ref instead of piling up duplicate runs.
