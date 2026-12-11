@@ -189,3 +189,13 @@ Remaining owner decisions: merge PR #12 to `dev`, close issue #2.
   work on 2026-10-13. Outcome: verification S1-S8 all MET and the
   native review APPROVED (advisory findings only, authority burned).
   The merge of PR #12 and closing issue #2 remain owner decisions.
+- L4 (amendment, owner decision 2026-12-11): amends the scope of **S3**
+  ("PRs hacia `dev`" / "PRs hacia `main`") so that CI runs on **every**
+  PR regardless of its base branch; `push` stays limited to `dev` and
+  `main`. Quoted reason: chained PRs to a non-dev base got no checks until
+  closed and reopened — PRs #80-#84 each needed a close/reopen to get any
+  checks at all, because a stacked PR's base change is an `edited` event
+  and none of the default `pull_request` activity types fire. S3's
+  criterion text stays verbatim in Specs: the amendment is recorded here,
+  not by rewriting the owner's criterion. The required status checks on
+  `main` (`backend`, `frontend`, S5) are unchanged.
