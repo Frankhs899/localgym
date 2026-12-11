@@ -69,25 +69,37 @@ class MembershipSerializer(serializers.ModelSerializer):
         if actor is not None:
             validated_data.setdefault('created_by', actor)
             validated_data.setdefault('updated_by', actor)
-        return self._save(super().create, validated_data)
+        return self._save(
+            super().create, validated_data, attempted_name=validated_data.get('name')
+        )
 
     def update(self, instance, validated_data):
         actor = self.request_actor()
         if actor is not None:
             validated_data['updated_by'] = actor
-        return self._save(super().update, instance, validated_data)
+        return self._save(
+            super().update,
+            instance,
+            validated_data,
+            attempted_name=validated_data.get('name', instance.name),
+        )
 
-    def _save(self, write, *args):
+    def _save(self, write, *args, attempted_name):
         """The unique index answers a Spanish field error, never an error page.
 
-        ``name`` is the only unique constraint of the table, so a duplicate is
-        the one integrity failure this write can produce. The savepoint keeps
-        the surrounding transaction usable after the IntegrityError.
+        Only a real collision on ``name`` is a duplicate: the attempted name is
+        the validated one, and after the savepoint rolls back the check asks the
+        table whether another row already holds it. Any other integrity failure
+        (a NOT NULL, for instance) is re-raised as itself instead of being
+        mislabelled as a duplicate name. The savepoint keeps the surrounding
+        transaction usable after the IntegrityError.
         """
         try:
             with transaction.atomic():
                 return write(*args)
         except IntegrityError as error:
+            if attempted_name is None or not self._name_is_taken(attempted_name):
+                raise
             raise serializers.ValidationError(
                 {'name': [DUPLICATE_NAME_MESSAGE]}
             ) from error

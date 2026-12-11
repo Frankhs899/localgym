@@ -67,6 +67,11 @@ class MembershipApiTestCase(TestCase):
             f'{MEMBERSHIPS_URL}{target}/', changes, content_type='application/json'
         )
 
+    def delete_plan(self, actor, plan_id=None):
+        self.login(actor)
+        target = self.plan.pk if plan_id is None else plan_id
+        return self.client.delete(f'{MEMBERSHIPS_URL}{target}/')
+
     def snapshot(self):
         self.plan.refresh_from_db()
         return {

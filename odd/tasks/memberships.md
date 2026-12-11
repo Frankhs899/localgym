@@ -88,11 +88,11 @@ duration and price are read from the copy made at assignment time. A payment nev
 
 | ID | Specs | Task | Commit |
 | --- | --- | --- | --- |
-| T1 | S2, S3 | RED then GREEN: the plan model with `name` unique over the normalized value (trim, internal double spaces collapsed, capital case, `VIP` → `Vip`), `duration_days` 1..365, `price_cop` ≥ 0 in `PositiveBigIntegerField`, `description` optional ≤ 500, `is_enabled` defaulting to enabled and `AuditableModel` audit, with its migration. PRESERVE: no existing table changes and `Member` is untouched | slice 1 |
-| T2 | S1, S2, S3, S4, S5, S6, S8, S9 | API under the matrix: writes admin-only, reading also for reception, Spanish validation messages for a duplicate name (backed by the unique index, not only the serializer), duration and price out of range, and editing and enabling/disabling allowed at any time, and renaming re-normalizing the name and re-checking uniqueness against the already stored ones. Uniform 404 for the teacher and 403 only for CSRF, like the rest | slice 1 |
-| T3 | S7 | Restricted hard delete: rejected with a Spanish message when the plan already has assignments and allowed when it was never assigned | slice 1 |
-| T4 | S10 | Amendment of the Membresías row in `docs/roles-permisos.md` | slice 1 |
-| T5 | all | PRESERVE: `manage.py test` and `ruff check .` from `backend/`, and `pnpm lint` + `pnpm test` from `frontend/` if the slice touched the frontend (it should not) | same as T4 |
+| T1 | S2, S3 | RED then GREEN: the plan model with `name` unique over the normalized value (trim, internal double spaces collapsed, capital case, `VIP` → `Vip`), `duration_days` 1..365, `price_cop` ≥ 0 in `PositiveBigIntegerField`, `description` optional ≤ 500, `is_enabled` defaulting to enabled and `AuditableModel` audit, with its migration. PRESERVE: no existing table changes and `Member` is untouched | e713a8a |
+| T2 | S1, S2, S3, S4, S5, S6, S8, S9 | API under the matrix: writes admin-only, reading also for reception, Spanish validation messages for a duplicate name (backed by the unique index, not only the serializer), duration and price out of range, and editing and enabling/disabling allowed at any time, and renaming re-normalizing the name and re-checking uniqueness against the already stored ones. Uniform 404 for the teacher and 403 only for CSRF, like the rest | aa96a87 |
+| T3 | S7 | Restricted hard delete: rejected with a Spanish message when the plan already has assignments and allowed when it was never assigned | edd8d0b |
+| T4 | S10 | Amendment of the Membresías row in `docs/roles-permisos.md` | b1ba29f |
+| T5 | all | PRESERVE: `manage.py test` and `ruff check .` from `backend/`, and `pnpm lint` + `pnpm test` from `frontend/` if the slice touched the frontend (it should not) | b1ba29f (evidence in L8) |
 
 ## Out of this slice
 
@@ -117,3 +117,23 @@ duration and price are read from the copy made at assignment time. A payment nev
 **L5** — Owner request (2026-12-09): «Empieza por actualizar la issue con las decisiones tomadas y luego arma el spec.» Issue #6 was updated with the same record of decisions.
 
 **L6** — Delivery record (2026-12-11): T1 is completed and committed as `e713a8a` (the plan model with the normalized name behind a unique index and its migration); T4 is completed and committed as `b1ba29f` (the Membresías row of `docs/roles-permisos.md` now says Admin: CRUD | Recepción: lectura | Profesor: —). Slice boundary: with T1 and T4 in place the branch already reached 413 authored changed lines across 3 commits since `origin/main`, past the ~400-line slice, so the delivery shape has to be chosen at publish time.
+
+**L7** — Delivery record (2026-12-11): T2 is completed and committed as `aa96a87` (the catalog API under the matrix: admin writes, reception reads, the Spanish duplicate message, the duration and price ranges, and renaming re-normalized); T3 is the working unit of this record (the restricted hard delete). The native review of T2 approved under lineage `review-bde048ec24a2df39` with five non-blocking advisory findings:
+
+- **R3-1** (review-reliability): the write reported every integrity failure as a duplicate name — closed by this unit.
+- **R3-2** (review-reliability): nothing asserted that an absent or blank name is rejected in Spanish with nothing persisted — closed by this unit.
+- **R3-3** (review-reliability, `backend/apps/memberships/views.py:31-33`): «DELETE is excluded from http_method_names pending T3, but no test pins the observable result (an admin DELETE should answer the framework's 405, not 404 or a silent success)» — closed by this unit: DELETE exists and `test_delete.py` pins the observable behaviour.
+- **R4-misattributed-integrity** (review-resilience): a NOT NULL or any other constraint failure still came back labelled as a duplicate name — closed by this unit.
+- **R4-rename-skip-on-partial-update** (review-resilience, `backend/apps/memberships/serializers.py:44-48`): «if a PATCH omits 'name' entirely, attrs.get('name') is None and no duplicate check runs, but the unique index still guards persistence via `_save`'s IntegrityError net» and «no production gap is reachable» — left open, not addressed by this slice, as accepted-by-analysis: no code change is planned.
+
+What the closures changed: the duplicate message is now reserved for a real collision on the normalised name, every other integrity failure is re-raised as itself, the required name has its own assertion, and the delete route has its own permission and CSRF cases. Deferred requirement for the assignment slice: "S7's guard — a plan with assignments cannot be hard-deleted — becomes enforceable only once the assignment table exists; until then DELETE has nothing to check, and the next slice MUST add the rejection with its Spanish message."
+
+**L8** — Delivery record (2026-12-11): T3 is completed and committed as `edd8d0b` (the admin-only hard delete of a plan; S7's rejection of a plan that already has assignments is not implemented because the assignment table does not exist yet — see the deferred requirement in L7). The native review of T3 approved under lineage `review-29538868c0914e08`, authority burned, with one non-blocking advisory finding:
+
+- **R3-integrity-name-collision-overlap** (review-reliability, `backend/apps/memberships/serializers.py:100-105`, SUGGESTION): «If a write produces a non-name IntegrityError while the attempted name coincidentally matches a row already in the table, the failure is still mislabelled as a duplicate name; the guard cannot distinguish which constraint fired. Reachable only when the serializer check is bypassed or race-conditioned, so no realistic-_candidate regression is provable.» Accepted-by-analysis: no code change is planned.
+
+T5 verification evidence for the whole slice, run from `backend/`: `.venv/Scripts/python manage.py test` → "Ran 276 tests ... OK"; `.venv/Scripts/python -m ruff check .` → "All checks passed!"; `.venv/Scripts/python manage.py makemigrations --check --dry-run` → "No changes detected". `frontend/` was not touched by this slice, so the frontend checks (`pnpm lint`, `pnpm test`) do not apply.
+
+Slice totals: 5 commits and 1157 authored changed lines since `origin/main`, past the ~400-line slice, so the delivery shape is chosen at publish time; that decision belongs to the owner.
+
+Still outside this slice: assignment to members, the calculated states, renewal and the memberships UI, as the "Out of this slice" section lists, plus S7's deferred guard.
