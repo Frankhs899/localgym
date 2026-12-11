@@ -60,6 +60,8 @@ INSTALLED_APPS = [
     # Issue #5, T1-T2: reusable audit base and the member domain.
     'apps.core',
     'apps.members',
+    # Issue #6, T1: the membership plan catalog.
+    'apps.memberships',
 ]
 
 # Issue #4 (S1/S15): the project user is accounts.User. This must stay set
