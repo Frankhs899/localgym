@@ -109,6 +109,76 @@ class ProfessorTests(MembershipApiTestCase):
         self.assertEqual(Membership.objects.count(), count)
 
 
+class AnonymousTests(MembershipApiTestCase):
+    """No session at all: every verb answers the 404 a missing plan answers."""
+
+    def test_anonymous_gets_the_missing_plan_404_on_every_verb_and_nothing_changes(self):
+        before = self.snapshot()
+        count = Membership.objects.count()
+        missing = self.client.get(f'{MEMBERSHIPS_URL}999999/')
+        self.assertEqual(missing.status_code, 404)
+        self.assertEqual(missing.json(), NOT_FOUND_BODY)
+        requests = (
+            ('get', MEMBERSHIPS_URL, None),
+            ('get', f'{MEMBERSHIPS_URL}{self.plan.pk}/', None),
+            ('post', MEMBERSHIPS_URL, plan_payload(name='Trimestral')),
+            ('put', f'{MEMBERSHIPS_URL}{self.plan.pk}/', plan_payload(price_cop=1)),
+            ('patch', f'{MEMBERSHIPS_URL}{self.plan.pk}/', {'is_enabled': False}),
+            ('delete', f'{MEMBERSHIPS_URL}{self.plan.pk}/', None),
+        )
+        for method, url, payload in requests:
+            with self.subTest(method=method, url=url):
+                if payload is None:
+                    response = getattr(self.client, method)(url)
+                else:
+                    response = getattr(self.client, method)(
+                        url, payload, content_type='application/json'
+                    )
+                self.assertEqual(response.status_code, 404)
+                self.assertEqual(response.json(), missing.json())
+        self.assertEqual(self.snapshot(), before)
+        self.assertEqual(Membership.objects.count(), count)
+
+
+class CsrfTokenDoesNotUpgradeRoleTests(MembershipApiTestCase):
+    """A valid CSRF token authenticates the request, never the role (S1).
+
+    CsrfTests already proves the same token lets the admin write, so a 404 here
+    is the role gate answering and not a CSRF failure (which is a 403).
+    """
+
+    def csrf_client(self):
+        client = Client(enforce_csrf_checks=True)
+        client.get('/api/auth/csrf/')
+        return client, client.cookies['csrftoken'].value
+
+    def test_a_valid_csrf_token_does_not_upgrade_a_role(self):
+        before = self.snapshot()
+        count = Membership.objects.count()
+        writes = (
+            ('post', MEMBERSHIPS_URL, plan_payload(name='Trimestral')),
+            ('patch', f'{MEMBERSHIPS_URL}{self.plan.pk}/', {'is_enabled': False}),
+            ('delete', f'{MEMBERSHIPS_URL}{self.plan.pk}/', None),
+        )
+        for actor in (self.reception, self.professor, None):
+            for method, url, payload in writes:
+                with self.subTest(role=getattr(actor, 'role', 'anonymous'), method=method):
+                    client, token = self.csrf_client()
+                    if actor is not None:
+                        client.force_login(actor)
+                    if payload is None:
+                        response = getattr(client, method)(url, HTTP_X_CSRFTOKEN=token)
+                    else:
+                        response = getattr(client, method)(
+                            url, payload, content_type='application/json',
+                            HTTP_X_CSRFTOKEN=token,
+                        )
+                    self.assertEqual(response.status_code, 404)
+                    self.assertEqual(response.json(), NOT_FOUND_BODY)
+        self.assertEqual(self.snapshot(), before)
+        self.assertEqual(Membership.objects.count(), count)
+
+
 class CsrfTests(MembershipApiTestCase):
     """S1: 403 is produced by CSRF and by nothing else in this contract."""
 

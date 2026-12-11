@@ -7,6 +7,7 @@ row that was stored after a request.
 from unittest.mock import patch
 
 from django.db import IntegrityError
+from django.utils import timezone
 
 from apps.memberships.models import Membership
 from apps.memberships.serializers import MembershipSerializer
@@ -22,9 +23,39 @@ REQUIRED_NAME_BODY = {'name': ['Este campo es requerido.']}
 DURATION_MIN_BODY = {'duration_days': ['Asegúrese de que este valor es mayor o igual a 1.']}
 DURATION_MAX_BODY = {'duration_days': ['Asegúrese de que este valor es menor o igual a 365.']}
 PRICE_NEGATIVE_BODY = {'price_cop': ['Asegúrese de que este valor es mayor o igual a 0.']}
+PRICE_NOT_AN_INTEGER_BODY = {'price_cop': ['Introduzca un número entero válido.']}
+PRICE_TOO_LONG_BODY = {'price_cop': ['Cadena demasiado larga.']}
 DESCRIPTION_MAX_BODY = {
     'description': ['Asegúrese de que este campo no tenga más de 500 caracteres.']
 }
+ENGLISH_VALIDATION_WORDS = ('biginteger', 'valid', 'required')
+
+
+class PriceScalarTests(MembershipApiTestCase):
+    """S2: a COP price is a whole number and every refusal is in Spanish."""
+
+    def assert_no_english(self, response):
+        rendered = response.content.decode().lower()
+        for word in ENGLISH_VALIDATION_WORDS:
+            with self.subTest(word=word):
+                self.assertNotIn(word, rendered)
+
+    def test_a_non_integer_price_is_rejected_in_spanish_and_persists_nothing(self):
+        """A decimal, a boolean and a non-numeric string are not a COP amount."""
+        count = Membership.objects.count()
+        cases = (
+            (1000.5, PRICE_NOT_AN_INTEGER_BODY),
+            (True, PRICE_NOT_AN_INTEGER_BODY),
+            ('ochenta', PRICE_NOT_AN_INTEGER_BODY),
+            ('9' * 1001, PRICE_TOO_LONG_BODY),
+        )
+        for price, expected in cases:
+            with self.subTest(price=price):
+                response = self.post_plan(self.admin, name='Prueba', price_cop=price)
+                self.assertEqual(response.status_code, 400)
+                self.assertEqual(response.json(), expected)
+                self.assert_no_english(response)
+                self.assertEqual(Membership.objects.count(), count)
 
 
 class CreateTests(MembershipApiTestCase):
@@ -110,6 +141,32 @@ class CreateTests(MembershipApiTestCase):
                 self.assertEqual(response.status_code, 400)
                 self.assertEqual(response.json(), expected)
                 self.assertEqual(Membership.objects.count(), count)
+
+    def test_forged_audit_fields_on_create_are_ignored(self):
+        """S2/S6: the row's id and actor come from the server, never the body."""
+        count = Membership.objects.count()
+        forged = {
+            'id': 999999,
+            'created_by': self.reception.pk,
+            'updated_by': self.reception.pk,
+            'created_at': '2000-01-01T00:00:00Z',
+            'updated_at': '2000-01-01T00:00:00Z',
+        }
+        self.login(self.admin)
+        response = self.client.post(
+            MEMBERSHIPS_URL, plan_payload(name='Trimestral', **forged),
+            content_type='application/json',
+        )
+        self.assertEqual(response.status_code, 201)
+        body = response.json()
+        self.assertNotEqual(body['id'], 999999)
+        stored = Membership.objects.get(pk=body['id'])
+        self.assertEqual(Membership.objects.count(), count + 1)
+        self.assertFalse(Membership.objects.filter(pk=999999).exists())
+        self.assertEqual(stored.created_by, self.admin)
+        self.assertEqual(stored.updated_by, self.admin)
+        self.assertEqual(stored.created_at.year, timezone.now().year)
+        self.assertEqual(stored.updated_at.year, timezone.now().year)
 
     def test_a_duplicate_that_slips_past_the_serializer_check_is_still_a_spanish_400(self):
         """S3: the database unique index is the net, not only the serializer."""
@@ -218,6 +275,32 @@ class EditTests(MembershipApiTestCase):
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response.json()['name'], 'Mensual')
         self.assertEqual(Membership.objects.get(pk=self.plan.pk).name, 'Mensual')
+
+    def test_forged_audit_fields_on_edit_are_ignored(self):
+        """S6: an edit rewrites the fields it was asked to, never the audit trail."""
+        before = self.snapshot()
+        forged = {
+            'id': 999999,
+            'created_by': self.reception.pk,
+            'updated_by': self.reception.pk,
+            'created_at': '2000-01-01T00:00:00Z',
+            'updated_at': '2000-01-01T00:00:00Z',
+        }
+        self.login(self.admin)
+        response = self.client.patch(
+            f'{MEMBERSHIPS_URL}{self.plan.pk}/', {'price_cop': 1, **forged},
+            content_type='application/json',
+        )
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json()['id'], self.plan.pk)
+        after = self.snapshot()
+        self.assertEqual(after['price_cop'], 1)
+        self.assertEqual(after['created_at'], before['created_at'])
+        self.assertEqual(after['created_by_id'], before['created_by_id'])
+        self.assertNotEqual(after['created_by_id'], self.reception.pk)
+        self.assertEqual(after['updated_by_id'], self.admin.pk)
+        self.assertEqual(after['name'], before['name'])
+        self.assertFalse(Membership.objects.filter(pk=999999).exists())
 
     def test_editing_an_unknown_plan_answers_the_same_404(self):
         self.login(self.admin)
