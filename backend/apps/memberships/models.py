@@ -72,3 +72,4 @@ class Membership(AuditableModel):
     def clean(self):
         """Normalize before validation for the ModelForm/admin paths (S3)."""
         self.name = normalize_plan_name(self.name)
+        super().clean()
