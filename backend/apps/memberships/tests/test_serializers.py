@@ -6,13 +6,19 @@ row that was stored after a request.
 
 from unittest.mock import patch
 
+from django.db import IntegrityError
+
 from apps.memberships.models import Membership
+from apps.memberships.serializers import MembershipSerializer
 from apps.memberships.tests._shared import (
     DUPLICATE_NAME_BODY,
     MEMBERSHIPS_URL,
     MembershipApiTestCase,
+    plan_payload,
 )
 
+BLANK_NAME_BODY = {'name': ['Este campo no puede estar en blanco.']}
+REQUIRED_NAME_BODY = {'name': ['Este campo es requerido.']}
 DURATION_MIN_BODY = {'duration_days': ['Asegúrese de que este valor es mayor o igual a 1.']}
 DURATION_MAX_BODY = {'duration_days': ['Asegúrese de que este valor es menor o igual a 365.']}
 PRICE_NEGATIVE_BODY = {'price_cop': ['Asegúrese de que este valor es mayor o igual a 0.']}
@@ -85,16 +91,50 @@ class CreateTests(MembershipApiTestCase):
                 self.assertEqual(Membership.objects.count(), count)
                 self.assertEqual(Membership.objects.get(pk=self.plan.pk).name, 'Mensual')
 
+    def test_absent_or_blank_name_is_rejected_in_spanish_and_persists_nothing(self):
+        """S2: the name is required, and an absent or blank one is not a plan."""
+        count = Membership.objects.count()
+        absent = plan_payload()
+        absent.pop('name')
+        cases = (
+            (absent, REQUIRED_NAME_BODY),
+            (plan_payload(name=''), BLANK_NAME_BODY),
+            (plan_payload(name='   '), BLANK_NAME_BODY),
+        )
+        self.login(self.admin)
+        for payload, expected in cases:
+            with self.subTest(payload=payload):
+                response = self.client.post(
+                    MEMBERSHIPS_URL, payload, content_type='application/json'
+                )
+                self.assertEqual(response.status_code, 400)
+                self.assertEqual(response.json(), expected)
+                self.assertEqual(Membership.objects.count(), count)
+
     def test_a_duplicate_that_slips_past_the_serializer_check_is_still_a_spanish_400(self):
         """S3: the database unique index is the net, not only the serializer."""
         count = Membership.objects.count()
-        with patch(
-            'apps.memberships.serializers.MembershipSerializer._name_is_taken',
-            return_value=False,
-        ):
+        with patch.object(MembershipSerializer, 'validate', lambda self, attrs: attrs):
             response = self.post_plan(self.admin, name='  mensual ')
         self.assertEqual(response.status_code, 400)
         self.assertEqual(response.json(), DUPLICATE_NAME_BODY)
+        self.assertEqual(Membership.objects.count(), count)
+
+
+class IntegrityMappingTests(MembershipApiTestCase):
+    """S3: only a real collision on the name is reported as a duplicate name."""
+
+    def test_another_integrity_failure_is_not_reported_as_a_duplicate_name(self):
+        """A constraint failure that is not the name must surface as itself."""
+        count = Membership.objects.count()
+        failure = IntegrityError(
+            'NOT NULL constraint failed: memberships_membership.price_cop'
+        )
+        with patch.object(Membership, 'save', side_effect=failure):
+            with self.assertRaises(IntegrityError) as raised:
+                self.post_plan(self.admin, name='Trimestral')
+        self.assertIsInstance(raised.exception, IntegrityError)
+        self.assertIn('NOT NULL', str(raised.exception))
         self.assertEqual(Membership.objects.count(), count)
 
 
