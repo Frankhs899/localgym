@@ -2,11 +2,12 @@
 
 The model owns persistence and the name normalization; this serializer owns
 what the API must reject: a duplicate name compared over the normalized value,
-with the database unique index as the last net. Nothing else is declared here
-on purpose: the duration and price ranges (S2), the description length, the
-blank and the required messages all come from the model validators and DRF's
-``es`` catalog, so no literal ``error_messages`` shadows the translation
-(``odd/tasks/validaciones-es.md``). Only the duplicate name is business copy.
+with the database unique index as the last net. The duration and price ranges
+(S2), the description length, the blank and the required messages all come from
+the model validators and DRF's ``es`` catalog, so no literal ``error_messages``
+shadows the translation (``odd/tasks/validaciones-es.md``). The single
+exception is the price's ``invalid`` message, which DRF's catalog ships only in
+English for ``BigIntegerField``: that one key is written in Spanish here.
 """
 
 from django.db import IntegrityError, transaction
@@ -15,6 +16,14 @@ from rest_framework import serializers
 from apps.memberships.models import Membership, normalize_plan_name
 
 DUPLICATE_NAME_MESSAGE = 'Ya existe una membresía con este nombre.'
+# S2: DRF's ``BigIntegerField`` declares its ``invalid`` message with no
+# translation in DRF's ``es`` catalog (``IntegerField`` does have one), so a
+# decimal or non-numeric price would reach the SPA in English. The sentence is
+# the one DRF's catalog already gives ``duration_days``, so both fields of the
+# same form read alike, and it is pinned for ``invalid`` only: ``required``,
+# ``null``, ``min_value``, ``max_value`` and ``max_string_length`` keep coming
+# from the catalog, which translates them correctly.
+INVALID_PRICE_MESSAGE = 'Introduzca un número entero válido.'
 
 
 class MembershipSerializer(serializers.ModelSerializer):
@@ -41,11 +50,15 @@ class MembershipSerializer(serializers.ModelSerializer):
             'updated_by',
             'updated_at',
         )
-        # S3: DRF's automatic UniqueValidator compares the submitted string
-        # before validate_name() normalizes it, so it would reject nothing on
-        # "  mensual " next to a stored "Mensual". The comparison over the
-        # normalized value happens in validate() instead.
-        extra_kwargs = {'name': {'validators': []}}
+        extra_kwargs = {
+            # S3: DRF's automatic UniqueValidator compares the submitted string
+            # before validate_name() normalizes it, so it would reject nothing on
+            # "  mensual " next to a stored "Mensual". The comparison over the
+            # normalized value happens in validate() instead.
+            'name': {'validators': []},
+            # S2: the only key DRF's ``es`` catalog leaves in English here.
+            'price_cop': {'error_messages': {'invalid': INVALID_PRICE_MESSAGE}},
+        }
 
     def validate_name(self, value):
         return normalize_plan_name(value)
