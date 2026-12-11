@@ -1,0 +1,117 @@
+# Memberships — catalog (issue #6, slice 1)
+
+Membership plan catalog: creation and edition by the admin, reading for reception,
+and the enabling, uniqueness and deletion rules. Assignment to members, calculated
+states and the S13 deactivation block stay out of this slice.
+
+## Specs
+
+**S1 — Permissions: the admin creates and edits; reception only reads (owner decision, 2026-12-09).**
+
+> «Solo el admin crea y edita, recepción puede ver las que estan creadas.»
+>
+> «Recepción no puede desactivar membresías.»
+
+**S2 — Plan fields and their limits (owner decision, 2026-12-09).**
+
+> «Nombre de la membresía (Valor unico, no deben haber 2 membresias con el mismo nombre), Duración (esta será en dias), Descripción (Para describir que incluye, campo opcional), Valor o precio (Puede aceptar valor cero, pero nunca negativos, ya que segun el gimnasio puede otorgar dias de prueba sin costo), Estado (si esta esta vigente o no, por defecto es activa), los campos de auditoria de 'AuditableModel'.»
+
+> «Duración en días no debe ser igual a cero o negativo, Precio: COP sin decimales.»
+
+> «largo máximo del nombre podemos dejarlo en 255 caracteres, para la descripción puede ser multilínea, como duración maxima que sea 365 dias y sin tope de precio.»
+
+> «el valor de 2.100 millones de COP se puede decir que es valido [...] es posible ampliar ese rango»
+
+Owner's answer: `PositiveBigIntegerField` as the real ceiling, accepted.
+
+**S3 — Name normalization and uniqueness over the normalized name.**
+
+> «tambien hay que hacer que los nombres de las membresias se almacenen con cada palabra con inicial mayúscula y sin espacios al inicio o final.»
+
+> «hay que colapsar espacios internos dobles.»
+
+> «La comparación de unicidad usa el nombre normalizado.»
+
+Consequence accepted by the owner: the rule is strict capital case, so `VIP` is stored as `Vip`.
+
+**S4 — Disabling does not touch the members who already have it (owner decision, 2026-12-09).**
+
+> «Se puede desactivar una membresía incluso si hay miembros que la tienen vigente, al hacer esto solo la inhabilita para ser asignada a otros socios desde que se desactiva.»
+
+**S5 — The status can always be changed, even when disabled.**
+
+> «Se puede cambiar el estado de la membresía incluso si esta está desactivada.»
+
+**S6 — The data can be edited; the assignment copies what was charged.**
+
+> «Los datos de la membresias pueden ser editadas.»
+
+> «La asignación copia duración y precio al momento de asignar en otra tabla.»
+
+The assignment also copies the plan's name and id.
+
+**S7 — Hard delete only if never assigned.**
+
+> «borrado duro solo si nunca se asignó.»
+
+It is an admin action; if the plan already has assignments, it is rejected with a message in Spanish. Deleting loses the audit trail of that plan (accepted by the owner).
+
+**S8 — What reception sees in the listing and in the assignment selector.**
+
+> «Ve también las deshabilitadas, Y en el selector de asignación: solo habilitadas.»
+
+Listing sorted alphabetically by name, with the enabled flag as a column, no pagination and no search box (defaults accepted by the owner).
+
+**S9 — Vocabulary: two concepts that do not mix.**
+
+The plan is **habilitada / deshabilitada** (field `is_enabled`, never «vigente»). «Vigente» stays
+reserved for the calculated state of a member's membership (activa / por vencer / vencida),
+which belongs to the next slice. No status flag is added to `Member`, per S26 of
+`odd/tasks/socios.md`.
+
+**S10 — The permissions matrix is amended.**
+
+`docs/roles-permisos.md` today says «Membresías | Admin: CRUD | Recepción: CRUD | Profesor: —»; it becomes
+«Admin: CRUD | Recepción: lectura | Profesor: —». Without this amendment the fail-closed contract
+(`read_roles`/`write_roles`) and the document contradict each other.
+
+**S11 — The plan is not the source of truth of what was charged.**
+
+The `membership_id` stored in the assignment is only a link for grouping and reporting; name,
+duration and price are read from the copy made at assignment time. A payment never reads the price from the catalog.
+
+**S12 — No renewal in this version.**
+
+> «En esta versión no pienso incluir renovación, asi que si un usario va a renovar su membresia la recepción solo puede asignar las membresias vigentes.»
+
+## Tasks
+
+| ID | Specs | Task | Commit |
+| --- | --- | --- | --- |
+| T1 | S2, S3 | RED then GREEN: the plan model with `name` unique over the normalized value (trim, internal double spaces collapsed, capital case, `VIP` → `Vip`), `duration_days` 1..365, `price_cop` ≥ 0 in `PositiveBigIntegerField`, `description` optional ≤ 500, `is_enabled` defaulting to enabled and `AuditableModel` audit, with its migration. PRESERVE: no existing table changes and `Member` is untouched | slice 1 |
+| T2 | S1, S2, S3, S4, S5, S6, S8, S9 | API under the matrix: writes admin-only, reading also for reception, Spanish validation messages for a duplicate name (backed by the unique index, not only the serializer), duration and price out of range, and editing and enabling/disabling allowed at any time, and renaming re-normalizing the name and re-checking uniqueness against the already stored ones. Uniform 404 for the teacher and 403 only for CSRF, like the rest | slice 1 |
+| T3 | S7 | Restricted hard delete: rejected with a Spanish message when the plan already has assignments and allowed when it was never assigned | slice 1 |
+| T4 | S10 | Amendment of the Membresías row in `docs/roles-permisos.md` | slice 1 |
+| T5 | all | PRESERVE: `manage.py test` and `ruff check .` from `backend/`, and `pnpm lint` + `pnpm test` from `frontend/` if the slice touched the frontend (it should not) | same as T4 |
+
+## Out of this slice
+
+- Assigning a membership to a member: who assigns, start and expiry dates, and the table that copies name, duration and price next to the `membership_id`.
+- Calculated states (activa / por vencer / vencida) and the «por vencer» threshold, which no document defines yet.
+- One active membership per member, or the full assignment history.
+- The deactivation block for a member with an active membership, which S13 of `odd/tasks/socios.md` delegates to #6.
+- The membership state in the members listing and the «sin membresía vigente» badge.
+- Renewal, and all of #7 (payments, debts, defaulters).
+- The memberships screens: the `/memberships` route is reserved and the placeholder exists, but the artboard ratified in `design/system.md` is still missing before implementing UI.
+
+## Log
+
+**L1** — Owner request (2026-12-09): «Empecemos por la creación y edición de membresías:» with these rules: only the admin creates and edits; fields name (unique), duration in days, optional description, a price that accepts zero and never negatives, status defaulting to active and the `AuditableModel` audit fields; «Se puede desactivar una membresía incluso si hay miembros que la tienen vigente» without affecting those members; the data «pueden ser editadas»; and the status can be changed «incluso si esta está desactivada».
+
+**L2** — Owner answers to the first round of inconsistencies (2026-12-09): «Solo el admin crea y edita, recepción puede ver las que estan creadas»; «La asignación copia duración y precio al momento de asignar en otra tabla»; uniqueness also among the disabled ones and the name stored in capital case without leading or trailing spaces; no renewal in this version; reception cannot deactivate; duration greater than zero; price in COP without decimals.
+
+**L3** — Second round (2026-12-09): the name is also copied to the assignment and the id is stored; internal double spaces are collapsed and uniqueness is compared over the normalized name; 255 for the name, multiline description, 365 days maximum duration and no price cap; hard delete only if never assigned; reception sees the disabled ones too and the selector only offers the enabled ones.
+
+**L4** — Decision closure (2026-12-09): strict capital case even though `VIP` becomes `Vip`; 500-character description; `PositiveBigIntegerField` as the price ceiling; accepted the alphabetical-order defaults without pagination or search, the Spanish duplicate error backed by the unique index, and the amendment to the roles matrix. The owner also asked to leave written that the `membership_id` «es solo un vínculo para agrupar y reportar, nunca fuente de verdad de lo que se cobró».
+
+**L5** — Owner request (2026-12-09): «Empieza por actualizar la issue con las decisiones tomadas y luego arma el spec.» Issue #6 was updated with the same record of decisions.
