@@ -36,7 +36,7 @@ recurso: para él no existe.
 | Recurso | Admin | Recepción | Profesor |
 |---|---|---|---|
 | Socios | CRUD | CRUD | Solo lectura (+ estado de membresía) |
-| Membresías | CRUD | CRUD | — |
+| Membresías | CRUD | Solo lectura | — |
 | Pagos | CRUD | CRUD | — |
 | Dashboard | Sí | Sí | — |
 | Respaldos | Sí | — | — |
